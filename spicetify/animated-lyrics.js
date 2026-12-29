@@ -2160,7 +2160,7 @@ const tunnel = (S) => {
     g.prevZ = null;
     return g;
   });
-  const show = around(S, S.words.length, 1, 0, (j) => {
+  const show = around(S, S.words.length, 0, 0, (j) => {
     const w = S.words[j], f = S.face(w.line);
     const e = tint(S, put(S, world, say(f, w.text), fit(S, f, w.text, tall(S) ? 2.35 : 2.85, S.mw * 0.8), type(f)), j);
     e.classList.add("kv-m-tun-w");
