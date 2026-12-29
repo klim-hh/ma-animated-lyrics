@@ -92,6 +92,36 @@ function parseLyrics(lrc, duration = 0) {
   return { lines, words };
 }
 
+function parseWordLines(wordLines, duration = 0) {
+  const lines = [];
+  const words = [];
+  wordLines.forEach((row, idx) => {
+    const timed = (row.words || []).filter((w) => w.text?.trim());
+    if (!timed.length) return;
+    const nextStart = wordLines[idx + 1]?.t ?? Math.max(row.end || row.t + 5, duration || 0);
+    const parts = Math.ceil(timed.length / 7);
+    let from = 0;
+    for (let p = 1; p <= parts; p++) {
+      let to = p === parts ? timed.length : Math.round((timed.length * p) / parts);
+      if (p < parts) for (const o of [0, -1, 1, -2]) if (to + o - from > 1 && /[,.!?;:)]$/.test(timed[to + o - 1].text)) { to += o; break; }
+      const set = timed.slice(from, to);
+      if (!set.length) continue;
+      const li = lines.length;
+      const first = words.length;
+      set.forEach((x, k) => words.push({ text: x.text, t: x.t, end: x.end, line: li, k, n: set.length, first, i: first + k }));
+      const end = timed[to]?.t ?? Math.min(Math.max(row.end || set.at(-1).end, set.at(-1).t + 0.4), nextStart);
+      lines.push({ t: set[0].t, end: Math.max(set[0].t + 0.3, end), text: set.map((x) => x.text).join(" "), words: words.slice(first) });
+      from = to;
+    }
+  });
+  words.forEach((x, i) => {
+    const nextT = Math.min(lines[x.line].end, words[i + 1]?.t ?? 1e9);
+    const rawEnd = x.end && x.end > x.t ? Math.min(x.end, nextT) : nextT;
+    x.dur = Math.max(0.12, rawEnd - x.t);
+  });
+  return { lines, words };
+}
+
 /* ---------- small helpers handed to the styles ---------- */
 
 const ICONS = [
@@ -564,13 +594,13 @@ export class App {
     const box = document.createElement("div");
     box.append(Object.assign(document.createElement("b"), { textContent: song.title }), Object.assign(document.createElement("span"), { textContent: song.artist }));
     this.songBox.append(box);
-    const [{ plain, synced, palette } = {}, audio] = await Promise.all([
+    const [{ plain, synced, palette, wordLines, songParts } = {}, audio] = await Promise.all([
       this.player.lyrics(song).catch(() => ({})),
       this.player.audio?.(song).catch(() => null),
     ]);
     if (this.song !== song) return; // skipped to another song meanwhile
-    Object.assign(this, parseLyrics(synced, song.duration));
-    this.director = createDirector({ lines: this.lines, duration: song.duration, styles: STYLES, audio, palette });
+    Object.assign(this, wordLines?.length ? parseWordLines(wordLines, song.duration) : parseLyrics(synced, song.duration));
+    this.director = createDirector({ lines: this.lines, duration: song.duration, styles: STYLES, audio, songParts, palette });
     this.actIdx = -1;
     this.buildWaveHud();
     this.paint(palette);

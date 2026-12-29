@@ -35,7 +35,7 @@ export const WAVE_COLORS = {
 const SHAPES = {
   calm: {
     name: { en: "Gentle wave", de: "Sanfte Welle" },
-    pool: ["3d-book", "starry-sky", "wave-ribbon", "cinema", "turntable", "ride", "marker", "roller"],
+    pool: ["3d-book", "starry-sky", "wave-ribbon", "cinema", "turntable", "vinyl-fly", "ride", "marker"],
     profile: {
       a: "#7ec8ff",
       b: "#ffd97d",
@@ -50,7 +50,7 @@ const SHAPES = {
   },
   groove: {
     name: { en: "Groove wave", de: "Groove-Welle" },
-    pool: ["turntable", "3d-carousel", "3d-drum", "3d-globe", "orbit", "bubbles", "accordion", "focus", "magazine", "old-pc"],
+    pool: ["turntable", "vinyl-fly", "3d-cassette", "3d-carousel", "3d-drum", "3d-globe", "orbit", "bubbles", "accordion", "focus", "magazine", "old-pc"],
     profile: {
       a: "#ff6e40",
       b: "#ffd166",
@@ -65,7 +65,7 @@ const SHAPES = {
   },
   build: {
     name: { en: "Rising wave", de: "Steigende Welle" },
-    pool: ["3d-helix", "3d-crawl", "3d-domino", "3d-split-flap", "flaps", "slope", "frames", "poster", "code", "search-box"],
+    pool: ["3d-helix", "3d-crawl", "3d-domino", "3d-split-flap", "email-inbox", "vinyl-fly", "flaps", "slope", "frames", "poster", "search-box"],
     profile: {
       a: "#2ef2b8",
       b: "#00d4ff",
@@ -95,7 +95,7 @@ const SHAPES = {
   },
   punch: {
     name: { en: "Punch wave", de: "Stakkato-Welle" },
-    pool: ["3d-fold", "3d-room", "comic-strip", "arcade", "stamp", "sticker", "tiles", "bend", "outlines", "relief", "twist"],
+    pool: ["3d-fold", "3d-room", "3d-cassette", "comic-strip", "arcade", "stamp", "sticker", "tiles", "bend", "outlines", "relief", "twist"],
     profile: {
       a: "#ffbe0b",
       b: "#ff006e",
@@ -110,7 +110,7 @@ const SHAPES = {
   },
   story: {
     name: { en: "Story wave", de: "Szenen-Welle" },
-    pool: ["old-pc", "cinema", "magazine", "3d-book", "newspaper", "title-cards", "chrome", "ticker", "marker"],
+    pool: ["old-pc", "email-inbox", "cinema", "magazine", "3d-book", "newspaper", "title-cards", "marker"],
     profile: {
       a: "#ffb703",
       b: "#fb8500",
@@ -197,11 +197,22 @@ function analyzeAudio(audio, lines, totalDur) {
 /**
  * Analyses the song's energy wave and builds a coherent sequence of scenes and color profiles.
  */
-export function createDirector({ lines = [], duration = 0, styles = [], audio = null } = {}) {
+export function createDirector({ lines = [], duration = 0, styles = [], audio = null, songParts = null } = {}) {
   const byId = new Map(styles.map((s) => [s.id, s]));
   const totalDur = Math.max(duration || 0, lines.at(-1)?.end || 1, 1);
   const real = analyzeAudio(audio, lines, totalDur);
-  const source = real ? "audio" : "lyrics";
+  const source = real ? "audio" : songParts?.length ? "parts" : "lyrics";
+  const partOf = (t) => (Array.isArray(songParts) ? songParts.find((p) => t >= p.time - 0.3 && t < p.time + Math.max(0.5, p.duration || 8)) : null);
+  const partShape = (name) => {
+    const n = (name || "").toLowerCase();
+    if (!n) return null;
+    if (/intro|outro/.test(n)) return "calm";
+    if (/pre.?chorus|build|rise/.test(n)) return "build";
+    if (/chorus|hook|drop|refrain/.test(n)) return "peak";
+    if (/bridge|break/.test(n)) return "story";
+    if (/verse|strophe/.test(n)) return "groove";
+    return null;
+  };
 
   // Count repeated lines to spot choruses/hooks
   const repeats = new Map();
@@ -249,13 +260,16 @@ export function createDirector({ lines = [], duration = 0, styles = [], audio = 
   lineInfo.forEach((info, i) => {
     const prevE = i > 0 ? lineInfo[i - 1].energy : info.energy;
     info.trend = info.energy - prevE;
-    info.shape = classifyShape({ ...info, idx: i });
+    const part = partOf(info.t);
+    info.partName = part?.name || "";
+    info.shape = partShape(info.partName) || classifyShape({ ...info, idx: i });
   });
 
   // Group lines into musical acts
   const acts = [];
   let start = 0;
   const hitSection = (t0, t1) => real?.sections.some((s) => s > t0 + 0.3 && s <= t1 + 0.2);
+  const hitPart = (p0, p1) => p0?.partName !== p1?.partName && (p0?.partName || p1?.partName);
   for (let i = 1; i <= lines.length; i++) {
     const prev = lineInfo[i - 1];
     const cur = lineInfo[i];
@@ -266,6 +280,7 @@ export function createDirector({ lines = [], duration = 0, styles = [], audio = 
       (len >= 2 && cur.shape !== prev.shape && Math.abs(cur.energy - prev.energy) >= 0.18) ||
       cur.gapBefore >= 2.4 ||
       cur.isChorus !== prev.isChorus ||
+      hitPart(prev, cur) ||
       hitSection(prev.t, cur.t);
     if (!cut) continue;
 

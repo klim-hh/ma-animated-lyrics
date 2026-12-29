@@ -39,22 +39,129 @@ function current() {
 async function ask(path, query) {
   for (let turn = 0; turn < 2; turn++) {
     const r = await fetch(`https://lrclib.net/api/${path}?${new URLSearchParams(query)}`, { headers: { "Lrclib-Client": CLIENT } });
-    if (r.status !== 429 && r.status !== 503) return r.ok ? r.json() : null;
+    if (r.status !== 429 && r.status !== 503) return { ok: r.ok, status: r.status, data: r.ok ? await r.json() : null };
     // busy: wait as long as it asks for, then try once more
     await sleep(Math.min(20, +r.headers.get("Retry-After") || 2) * 1000 + Math.random() * 500);
   }
-  return null;
+  return { ok: false, status: 503, data: null };
 }
 
 // "Song - Remastered 2011" and "Song (feat. Someone)" are listed as "Song"
-const short = (title) => title.replace(/\s+-\s+.*$/, "").replace(/\s*[([](feat|ft|with|mit)\b[^)\]]*[)\]]/gi, "").trim() || title;
+const short = (title) => title
+  .replace(/\s+-\s+(remaster|radio|single|edit|version|live|acoustic|bonus|deluxe|mono|stereo|mix|\d{4}).*$/i, "")
+  .replace(/\s*[([](feat|ft|with|mit|remaster|live|radio|deluxe|bonus|version|edit|explicit|clean|\d{4})[^)\]]*[)\]]/gi, "")
+  .replace(/\s+-\s+.*$/, "")
+  .trim() || title;
+const leadOf = (a) => (a || "").split(/\s*(?:,|&|\bfeat\.?|\bft\.?|×|\/)\s*/i)[0].trim() || a;
+const CREDIT_RE = /^(edition|published by|performed by|lyrics by|composed by|written by|producer|mixing|mastering|arranged by|vocals by|guitar|bass|drums|keyboards)\b|musikverlag|gema|copyright/i;
+
+async function fetchJson(url, ms, headers = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, headers });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseBinimum(data) {
+  const rows = Array.isArray(data?.lyrics) ? data.lyrics : [];
+  if (!rows.length) return null;
+  const wordLines = [];
+  const lrcRows = [];
+  for (const l of rows) {
+    const text = (l.text || "").trim();
+    const time = l.time || 0;
+    const duration = l.duration || 0;
+    if (!text) continue;
+    if ((time < 1500 && duration <= 50) || CREDIT_RE.test(text)) continue;
+    const t = time / 1000;
+    const end = (time + Math.max(400, duration)) / 1000;
+    const mm = String(Math.floor(t / 60)).padStart(2, "0");
+    const ss = (t % 60).toFixed(2).padStart(5, "0");
+    lrcRows.push(`[${mm}:${ss}]${text}`);
+    if (Array.isArray(l.syllabus) && l.syllabus.length) {
+      const words = [];
+      let buf = "", wStart = 0, wEnd = 0, newWord = true;
+      for (const s of l.syllabus) {
+        const raw = s.text || "";
+        const piece = raw.trim();
+        const st = (s.time ?? time) / 1000;
+        const en = ((s.time ?? time) + Math.max(80, s.duration || 120)) / 1000;
+        if (!piece) { newWord = true; continue; }
+        if (newWord) {
+          if (buf) words.push({ text: buf, t: wStart, end: wEnd });
+          buf = piece; wStart = st; wEnd = en;
+        } else {
+          buf += piece; wEnd = Math.max(wEnd, en);
+        }
+        newWord = /\s$/.test(raw);
+      }
+      if (buf) words.push({ text: buf, t: wStart, end: wEnd });
+      if (words.length) wordLines.push({ t, end, text, words });
+    }
+  }
+  if (lrcRows.length < 4) return null;
+  const songParts = (data.metadata?.songParts || [])
+    .filter((p) => p?.name)
+    .map((p) => ({ name: p.name, time: (p.time || 0) / 1000, duration: (p.duration || 0) / 1000 }));
+  return {
+    plain: rows.map((l) => l.text).filter(Boolean).join("\n"),
+    synced: lrcRows.join("\n"),
+    wordLines: wordLines.length >= 4 ? wordLines : null,
+    songParts: songParts.length ? songParts : null,
+  };
+}
+
+async function fetchBinimum(s, ms) {
+  const q = new URLSearchParams({ title: short(s.title), artist: leadOf(s.lead), ...(s.duration ? { duration: String(Math.round(s.duration)) } : {}) });
+  return parseBinimum(await fetchJson(`https://lyricsplus.binimum.org/v2/lyrics/get?${q}`, ms));
+}
+
+async function fetchKaralyr(s, ms) {
+  const q = new URLSearchParams({ q: `${short(s.title)} ${leadOf(s.lead)}`.trim() });
+  const hits = await fetchJson(`https://www.karalyr.com/api/search?${q}`, ms);
+  if (!Array.isArray(hits) || !hits.length) return null;
+  const near = (x) => Math.abs((x.duration || 0) - s.duration);
+  const ok = hits.filter((x) => !s.duration || !x.duration || near(x) <= 4).sort((a, b) => near(a) - near(b));
+  const hit = ok.find((x) => x.syncedLyrics) || ok.find((x) => x.plainLyrics);
+  return hit ? { plain: hit.plainLyrics || "", synced: hit.syncedLyrics || "", wordLines: null, songParts: null } : null;
+}
+
+async function fetchOvh(s, ms) {
+  const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(leadOf(s.lead))}/${encodeURIComponent(short(s.title))}`;
+  const d = await fetchJson(url, ms);
+  return d?.lyrics ? { plain: d.lyrics.trim(), synced: "", wordLines: null, songParts: null } : null;
+}
 
 async function find(s) {
-  const exact = await ask("get", { track_name: s.title, artist_name: s.lead, ...(s.album && { album_name: s.album }), duration: Math.round(s.duration) });
-  if (exact?.syncedLyrics || exact?.instrumental) return exact;
+  const exactRes = await ask("get", { track_name: s.title, artist_name: leadOf(s.lead), ...(s.album && { album_name: s.album }), duration: Math.round(s.duration) });
+  const exact = exactRes.data;
+  if (exact?.syncedLyrics || exact?.instrumental) return { plain: exact.plainLyrics || "", synced: exact.syncedLyrics || "", wordLines: null, songParts: null };
   const near = (x) => Math.abs((x.duration || 0) - s.duration);
-  const hits = ((await ask("search", { track_name: short(s.title), artist_name: s.lead })) || []).filter((x) => near(x) <= 3).sort((a, b) => near(a) - near(b));
-  return hits.find((x) => x.syncedLyrics) || exact || hits.find((x) => x.plainLyrics);
+  const searchRes = await ask("search", { track_name: short(s.title), artist_name: leadOf(s.lead) });
+  const hits = (Array.isArray(searchRes.data) ? searchRes.data : []).filter((x) => near(x) <= 4).sort((a, b) => near(a) - near(b));
+  const lrclibHit = hits.find((x) => x.syncedLyrics) || exact || hits.find((x) => x.plainLyrics);
+  if (lrclibHit?.syncedLyrics) return { plain: lrclibHit.plainLyrics || "", synced: lrclibHit.syncedLyrics, wordLines: null, songParts: null };
+
+  // Fallback to extra CORS-enabled lyrics sources (word-synced LyricsPlus, Karalyr, lyrics.ovh)
+  const hasPlain = !!lrclibHit?.plainLyrics;
+  const down = exactRes.status >= 500 || searchRes.status >= 500;
+  const ms = hasPlain || down ? 450 : 3500;
+  const [bini, kara, ovh] = await Promise.all([
+    fetchBinimum(s, ms),
+    fetchKaralyr(s, ms),
+    hasPlain || down ? Promise.resolve(null) : fetchOvh(s, ms),
+  ]);
+  if (bini?.synced) return bini;
+  if (kara?.synced) return kara;
+  if (hasPlain) return { plain: lrclibHit.plainLyrics, synced: "", wordLines: null, songParts: null };
+  if (kara?.plain) return kara;
+  return ovh || {};
 }
 
 const kept = new Map(); // the last songs, so that going back does not ask again
@@ -62,7 +169,7 @@ async function lyrics(s) {
   if (!s.title || !/^spotify:(track|local):/.test(s.id)) return {}; // podcasts and ads
   if (!kept.has(s.id)) {
     const hit = await find(s);
-    kept.set(s.id, { plain: hit?.plainLyrics || "", synced: hit?.syncedLyrics || "" });
+    kept.set(s.id, { plain: hit?.plain || "", synced: hit?.synced || "", wordLines: hit?.wordLines || null, songParts: hit?.songParts || null });
     if (kept.size > 30) kept.delete(kept.keys().next().value);
   }
   return kept.get(s.id);
