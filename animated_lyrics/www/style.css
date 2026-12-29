@@ -118,7 +118,7 @@
 .kv-free { left: 0; top: 0; }
 .kv-p { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
 .kv-p.kv-free { transform-style: preserve-3d; will-change: transform; }
-.kv-say { transition: color .15s linear; }
+.kv-say { transition: none; }
 .kv-face { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: grid; place-items: center; white-space: nowrap; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; border: 3px solid #100e16; border-radius: 0; box-shadow: inset 4px 4px 0 rgba(255,255,255,.36), inset -4px -4px 0 rgba(0,0,0,.38); text-shadow: 3px 3px 0 rgba(0,0,0,.32); background-image: linear-gradient(#100e16, #100e16), linear-gradient(#100e16, #100e16), linear-gradient(#100e16, #100e16), linear-gradient(#100e16, #100e16); background-size: 6px 6px; background-repeat: no-repeat; background-position: 6px 6px, calc(100% - 6px) 6px, 6px calc(100% - 6px), calc(100% - 6px) calc(100% - 6px); transition: background-color .14s, color .14s; }
 .kv-ring { position: absolute; left: 0; top: 0; transform-origin: 0 0; border: 3px dashed var(--c); border-radius: 50%; opacity: .68; }
 .kv-fog { -webkit-mask: linear-gradient(transparent 6%, #000 48%); mask: linear-gradient(transparent 6%, #000 48%); }
@@ -265,7 +265,7 @@
 .kv-m-pg-title { font-weight: 800; line-height: 1.1; color: #1b1610; text-wrap: balance; }
 .kv-m-pg-art { margin-top: .5em; color: #5c5045; font-weight: 600; }
 .kv-m-pg-text { display: flex; flex-wrap: wrap; align-content: center; gap: .1em .18em; line-height: 1.24; }
-.kv-m-pg-w { display: inline-block; padding: .04em .12em; border-radius: 0; transition: opacity .22s, background .18s, color .18s; }
+.kv-m-pg-w { display: inline-block; padding: .04em .12em; border-radius: 0; transition: none; }
 .kv-m-pg-rule { flex: none; height: .1em; width: 42%; border-radius: 0; margin-top: .5em; border: 1px solid #1b1610; }
 .kv-m-leaf { position: absolute; top: 0; transform-origin: 0 50%; transform-style: preserve-3d; }
 .kv-m-leaf-f, .kv-m-leaf-b { position: absolute; inset: 0; }

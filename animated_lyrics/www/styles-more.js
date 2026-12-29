@@ -169,9 +169,21 @@ const tunnel = (S) => {
     const depth = [1, 2, 3].map((n) => `0 ${n * 4}px 0 color-mix(in srgb,${col} ${78 - n * 18}%,#09080c)`).join(",");
     e.style.color = "#f6f3ec";
     e.style.textShadow = `${depth},0 16px 0 #09080c`;
-    const z = d < 0 ? 5.5 : 0;
-    move(S, e, `${at(S, 0, 0, z)}${MID}`, fresh ? 0 : quick(S.words[Math.max(0, j - d)], 400));
-    e.style.opacity = d < 0 ? "0" : "1";
+    const z = d < 0 ? 7.5 : 0;
+    if (d < 0) {
+      move(S, e, `${at(S, 0, 0, z)}${MID}`, 90, "ease-in");
+      e.style.opacity = "0";
+    } else {
+      e.style.transition = "none";
+      e.style.transform = `${at(S, 0, 0, 0)}${MID}`;
+      e.style.opacity = "1";
+      if (!S.jump) {
+        S.anim(e, [
+          { transform: `${at(S, 0, 0, -4.5)}${MID}`, opacity: 0 },
+          { transform: `${at(S, 0, 0, 0)}${MID}`, opacity: 1 },
+        ], { duration: quick(S.words[j], 240), easing: OUT });
+      }
+    }
   });
   return {
     step(i) {
@@ -238,6 +250,7 @@ const book = (S) => {
         if (k === hi) {
           sp.style.background = S.tone(id + k);
           sp.style.color = "var(--ton)";
+          sp.style.boxShadow = "3px 3px 0 #1b1610";
         }
       } else sp.style.opacity = "0.78";
       return sp;
