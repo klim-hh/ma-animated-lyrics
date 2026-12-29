@@ -1,6 +1,6 @@
 {
   "name": "Animated Lyrics",
-  "description": "Full screen lyrics, animated word by word: 44 effects, 12 of them in 3D, and a desktop from the early 2000s that opens a program for every line.",
+  "description": "Full screen lyrics, animated word by word: 56 effects, 15 of them in 3D, and a desktop from the early 2000s that opens a program for every line.",
   "preview": "docs/spicetify.jpg",
   "main": "spicetify/animated-lyrics.js",
   "readme": "spicetify/README.md",

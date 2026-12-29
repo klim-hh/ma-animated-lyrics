@@ -101,6 +101,9 @@ const player = {
     return { ...text, palette: colors };
   },
   cover: async (s) => s.image,
+  async audio() {
+    try { return (await Spicetify.getAudioData?.()) || null; } catch { return null; }
+  },
 };
 
 try { Object.assign(prefs, JSON.parse(Spicetify.LocalStorage.get(KEY) || "{}")); } catch {}

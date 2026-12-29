@@ -4,6 +4,8 @@ import { icon } from "./icons.js";
 import { fonts, STYLES as PLAIN } from "./styles.js";
 import { DEEP } from "./styles-3d.js";
 import { PC } from "./styles-pc.js";
+import { MORE_3D, MORE_LINES, MORE_SCENES, MORE_WORDS } from "./styles-more.js";
+import { WAVE_COLORS, createDirector } from "./choreo.js";
 import { LANG, T } from "./texts.js";
 
 const OUT = "cubic-bezier(.16,1,.3,1)";
@@ -16,14 +18,14 @@ const name = (x) => x.name[LANG] ?? x.name;
 const WORDS = ["stack", "symbols", "frames", "roller", "sticker", "kick", "outlines", "relief", "bubbles", "speed", "lens", "lens-symbols", "twist", "orbit"];
 const LINES = ["focus", "stamp", "accordion", "flaps", "slope", "ride", "poster", "tiles", "bend", "ticker"];
 const GROUPS = [
-  { id: "3d", name: "3D", styles: DEEP.map((s) => ({ ...s, deep: true })) },
-  { id: "words", name: { en: "Single words", de: "Einzelne Wörter" }, styles: PLAIN.filter((s) => WORDS.includes(s.id)) },
-  { id: "lines", name: { en: "Whole lines", de: "Ganze Zeilen" }, styles: PLAIN.filter((s) => LINES.includes(s.id)) },
-  { id: "scenes", name: { en: "Scenes", de: "Szenen" }, styles: [...PC, ...PLAIN.filter((s) => !WORDS.includes(s.id) && !LINES.includes(s.id))] },
+  { id: "3d", name: "3D", styles: [...DEEP, ...MORE_3D].map((s) => ({ ...s, deep: true })) },
+  { id: "words", name: { en: "Single words", de: "Einzelne Wörter" }, styles: [...PLAIN.filter((s) => WORDS.includes(s.id)), ...MORE_WORDS] },
+  { id: "lines", name: { en: "Whole lines", de: "Ganze Zeilen" }, styles: [...PLAIN.filter((s) => LINES.includes(s.id)), ...MORE_LINES] },
+  { id: "scenes", name: { en: "Scenes", de: "Szenen" }, styles: [...PC, ...MORE_SCENES, ...PLAIN.filter((s) => !WORDS.includes(s.id) && !LINES.includes(s.id))] },
 ];
-const STYLES = GROUPS.flatMap((g) => g.styles);
-// "auto" mixes all styles, "auto-<group>" only those of one group
-const isAuto = () => prefs.style === "auto" || prefs.style.startsWith("auto-");
+const STYLES = GROUPS.flatMap((g) => g.styles.map((s) => ({ ...s, group: g.id })));
+// "auto" and "wave" mix all styles by wave shape, "auto-<group>" only those of one group
+const isAuto = () => prefs.style === "auto" || prefs.style === "wave" || prefs.style.startsWith("auto-");
 const groupOf = (id) => GROUPS.find((g) => id === `auto-${g.id}` || g.styles.some((s) => s.id === id));
 
 // "mix": the 3D styles take another one for every line, the others keep their own
@@ -285,8 +287,9 @@ const PALETTES = {
   neon: { a: "#39ff14", b: "#00f0ff", c: "#8f96b8", bg: "#040407", fg: "#ffffff", on: "#050805", t: ["#39ff14", "#00f0ff", "#ff2bd6", "#faff00", "#ff5e1a", "#8f6bff"] },
   orange: { a: "#ff6b1a", b: "#ffb357", c: "#8d93b3", bg: "#0a0b10", fg: "#f3f1ec", on: "#1a0c04", t: ["#ff6b1a", "#ffd23f", "#ff4f8b", "#37e0c8", "#9583ff", "#ffb357"] },
   paper: { a: "#f23a08", b: "#ffb066", c: "#a77d18", bg: "#fdfaf5", fg: "#2a211c", on: "#a81f00", t: ["#f23a08", "#c2185b", "#00838f", "#5e35b1", "#2e7d32", "#c96a00"], ton: "#ffffff" },
+  ...WAVE_COLORS,
 };
-const COLORS = ["cover", ...Object.keys(PALETTES)];
+const COLORS = ["cover", "vivid", "neon", "orange", "paper", "wave", "sunset", "ocean", "cyber"];
 
 function hueOf([r, g, b]) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -325,7 +328,7 @@ export class App {
         <button class="kv-btn" data-a="color" title="${T.change}"></button>
         <div class="kv-off" title="${T.timing}"><button class="kv-btn" data-a="less" aria-label="${T.later}">−</button><output></output><button class="kv-btn" data-a="more" aria-label="${T.earlier}">+</button></div>
         <button class="kv-btn" data-a="full" title="${T.full}" aria-label="${T.full}"></button></div></div>
-      <div class="kv-ui kv-bot"><div class="kv-styles kv-list" role="group" aria-label="${T.styles}"></div><div class="kv-styles kv-groups" role="group" aria-label="${T.groups}"></div></div>`;
+      <div class="kv-ui kv-bot"><div class="kv-wave-hud" hidden><div class="kv-wave-bars"></div><span class="kv-wave-info"></span></div><div class="kv-styles kv-list" role="group" aria-label="${T.styles}"></div><div class="kv-styles kv-groups" role="group" aria-label="${T.groups}"></div></div>`;
     const $ = (s) => h.querySelector(s);
     this.stage = $(".kv-stage");
     this.rest = $(".kv-rest");
@@ -346,6 +349,11 @@ export class App {
     }
     this.styleBar = $(".kv-list");
     this.groupBar = $(".kv-groups");
+    this.waveHud = $(".kv-wave-hud");
+    this.waveBars = $(".kv-wave-bars");
+    this.waveInfo = $(".kv-wave-info");
+    this.director = null;
+    this.actIdx = -1;
     const add = (bar, data, name, count) => {
       const b = document.createElement("button");
       b.className = "kv-btn";
@@ -357,6 +365,7 @@ export class App {
     this.addBtn = add;
     add(this.groupBar, { style: "auto" }, T.all);
     for (const g of GROUPS) add(this.groupBar, { group: g.id }, name(g), g.styles.length);
+    add(this.groupBar, { style: "wave" }, T.waveMode);
     this.openGroup(groupOf(prefs.style));
     this.lines = [];
     this.words = [];
@@ -367,7 +376,7 @@ export class App {
     for (const t of ["pointermove", "pointerdown"]) h.addEventListener(t, () => this.wake());
     this.onKey = (e) => {
       if (e.target.tagName === "SELECT") return;
-      const at = ["auto", ...GROUPS.flatMap((g) => [`auto-${g.id}`, ...g.styles.map((s) => s.id)])];
+      const at = ["auto", ...GROUPS.flatMap((g) => [`auto-${g.id}`, ...g.styles.map((s) => s.id)]), "wave"];
       const go = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (go) this.setStyle(at[(at.indexOf(prefs.style) + go + at.length) % at.length]);
       else if (e.key === "Escape" && this.onClose) this.close();
@@ -461,12 +470,16 @@ export class App {
   }
   setStyle(id) {
     prefs.style = id;
+    if (id === "wave" && prefs.color === "cover") prefs.color = "wave";
     this.bag = [];
+    this.actIdx = -1;
     const g = groupOf(id);
     if (g !== this.group) this.openGroup(g);
     this.save();
-    this.label();
     this.pick(true);
+    this.paint(this.palette);
+    this.label();
+    this.updateWaveHud(this.cur >= 0 ? this.words[this.cur].t : 0);
     this.rebuild();
   }
 
@@ -490,15 +503,41 @@ export class App {
 
   paint(palette) {
     this.palette = palette;
-    const p = prefs.color === "cover" ? fromCover(palette) : PALETTES[prefs.color] || PALETTES.orange;
-    for (const [k, v] of Object.entries(p)) if (k !== "t") this.host.style.setProperty(`--${k}`, v);
+    const curLine = this.cur >= 0 ? this.words[this.cur]?.line ?? 0 : 0;
+    const waveAct = prefs.color === "wave" ? this.director?.at(curLine) : null;
+    const p = waveAct?.profile || (prefs.color === "cover" ? fromCover(palette) : PALETTES[prefs.color] || PALETTES.orange);
+    for (const [k, v] of Object.entries(p)) if (k !== "t" && k !== "many") this.host.style.setProperty(`--${k}`, v);
     p.t.forEach((v, n) => this.host.style.setProperty(`--t${n}`, v));
     this.host.style.setProperty("--ton", p.ton || "#12060c");
-    this.many = prefs.color === "vivid" || prefs.color === "neon";
-    this.host.classList.toggle("kv-vivid", prefs.color === "vivid");
-    this.host.classList.toggle("kv-neon", prefs.color === "neon");
+    this.many = prefs.color === "wave" ? !!waveAct?.profile?.many : (prefs.color === "vivid" || prefs.color === "neon" || prefs.color === "cyber");
+    this.host.classList.toggle("kv-vivid", prefs.color === "vivid" || (prefs.color === "wave" && !!waveAct?.profile?.many));
+    this.host.classList.toggle("kv-neon", prefs.color === "neon" || prefs.color === "cyber");
     this.host.classList.toggle("kv-paper", prefs.color === "paper");
     this.host.classList.toggle("kv-orange", prefs.color === "orange");
+  }
+
+  buildWaveHud() {
+    this.waveBars.replaceChildren();
+    if (!this.director?.bins?.length) return;
+    for (const bin of this.director.bins) {
+      const bar = document.createElement("i");
+      bar.style.height = `${Math.max(16, Math.round(bin.e * 100))}%`;
+      bar.style.background = bin.color;
+      this.waveBars.append(bar);
+    }
+  }
+
+  updateWaveHud(t = 0) {
+    const show = (prefs.style === "wave" || prefs.color === "wave") && !!this.director?.bins?.length;
+    this.waveHud.hidden = !show;
+    if (!show) return;
+    const dur = Math.max(this.song?.duration || 0, this.lines.at(-1)?.end || 1, 1);
+    const curBin = Math.floor(Math.max(0, Math.min(0.999, t / dur)) * this.director.bins.length);
+    [...this.waveBars.children].forEach((b, k) => b.classList.toggle("on", k <= curBin));
+    const curLine = this.cur >= 0 ? this.words[this.cur]?.line ?? 0 : 0;
+    const act = this.director.at(curLine);
+    const styleLabel = this.style ? name(this.style) : "";
+    this.waveInfo.textContent = `${T.waveMode} · ${act.label}${styleLabel ? ` · ${styleLabel}` : ""}`;
   }
 
   message(text) {
@@ -525,10 +564,16 @@ export class App {
     const box = document.createElement("div");
     box.append(Object.assign(document.createElement("b"), { textContent: song.title }), Object.assign(document.createElement("span"), { textContent: song.artist }));
     this.songBox.append(box);
-    const { plain, synced, palette } = await this.player.lyrics(song).catch(() => ({}));
+    const [{ plain, synced, palette } = {}, audio] = await Promise.all([
+      this.player.lyrics(song).catch(() => ({})),
+      this.player.audio?.(song).catch(() => null),
+    ]);
     if (this.song !== song) return; // skipped to another song meanwhile
-    this.paint(palette);
     Object.assign(this, parseLyrics(synced, song.duration));
+    this.director = createDirector({ lines: this.lines, duration: song.duration, styles: STYLES, audio, palette });
+    this.actIdx = -1;
+    this.buildWaveHud();
+    this.paint(palette);
     this.state = this.words.length ? "synced" : plain ? "plain" : "none";
     if (this.state === "plain") {
       const p = document.createElement("div");
@@ -537,6 +582,7 @@ export class App {
       this.stage.after(p);
     }
     this.pick(true);
+    this.updateWaveHud(0);
   }
 
   // loaded once and kept, since several places show it
@@ -552,16 +598,28 @@ export class App {
     this.restKey = null; // shows it on the title screen too
   }
 
-  // Auto takes turns: a new style every few lines, none twice until all had a turn
+  // Auto and Wave Director follow the song's energy wave; none repeats until needed
   pick(force) {
     if (!isAuto()) {
       this.style = STYLES.find((s) => s.id === prefs.style) || STYLES[0];
       return;
     }
-    if (!force && this.style && this.cur >= 0 && this.words[this.cur].line < this.until) return;
+    const lineIdx = this.cur >= 0 ? this.words[this.cur].line : 0;
+    if (!force && this.style && this.cur >= 0 && lineIdx < this.until) return;
+    if (this.director?.acts?.length) {
+      const grp = prefs.style.startsWith("auto-") ? groupOf(prefs.style) : null;
+      const act = grp ? this.director.pickFor(lineIdx, grp.styles.map((s) => s.id)) : this.director.at(lineIdx);
+      this.style = act.style || STYLES[0];
+      this.until = act.to + 1;
+      if (act.index !== this.actIdx) {
+        this.actIdx = act.index;
+        if (prefs.color === "wave") this.paint(this.palette);
+      }
+      return;
+    }
     if (!this.bag.length) this.bag = (groupOf(prefs.style)?.styles || STYLES).slice().sort(() => Math.random() - 0.5);
     this.style = this.bag.pop();
-    this.until = (this.words[this.cur]?.line ?? 0) + 4 + Math.floor(Math.random() * 3);
+    this.until = lineIdx + 4 + Math.floor(Math.random() * 3);
   }
 
   rebuild() {
@@ -574,7 +632,6 @@ export class App {
     const w = this.words[i];
     if (isAuto() && w.k === 0 && w.line >= this.until) {
       this.pick(true);
-      this.until = w.line + 4 + Math.floor(Math.random() * 3);
       this.scene?.close();
       this.scene = null;
     }
@@ -613,7 +670,7 @@ export class App {
       this.cur = lo;
       this.scene?.close();
       this.scene = null;
-      if (lo >= 0 && t < this.lines[ws[lo].line].end + 1.2) this.show(lo, true);
+      if (lo >= 0 && t < this.lines[ws[lo].line].end + 1.2) { this.pick(true); this.show(lo, true); }
     } else {
       while (ws[i + 1] && ws[i + 1].t <= t) { this.cur = ++i; this.show(i, false); }
     }
@@ -659,5 +716,6 @@ export class App {
       const n = 4 - Math.floor((left / Math.max(1, next.t - this.restFrom)) * 4.99);
       this.rest.querySelectorAll(".kv-dots i").forEach((d, k) => d.classList.toggle("on", k < n));
     }
+    if (this.state === "synced") this.updateWaveHud(t);
   }
 }
