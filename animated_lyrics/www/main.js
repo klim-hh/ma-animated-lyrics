@@ -2,29 +2,96 @@
 import { App, prefs } from "./app.js";
 import { LANG, T } from "./texts.js";
 
+const ma = window.musicAssistant;
 const save = () => fetch("prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(prefs) }).catch(() => {});
 
-let feed, source;
-function connect() {
-  source?.close();
-  source = new EventSource(`events${prefs.player ? `?queue=${encodeURIComponent(prefs.player)}` : ""}`);
-  source.onmessage = (e) => {
-    feed = JSON.parse(e.data);
-    feed.at = performance.now();
-    const s = feed.song;
-    if (s) {
-      s.query = `queue=${encodeURIComponent(s.queue)}&item=${encodeURIComponent(s.item)}`;
-      Object.assign(s, { id: `${s.queue} ${s.item}`, art: s.cover, cover: "" });
-    }
-    show(feed.players);
-  };
-  source.onerror = () => {
-    // the browser reconnects by itself, except when the server refuses the address
-    if (source.readyState !== EventSource.CLOSED) return;
-    feed = null;
-    app.stop(T.expired);
-  };
+let feed, stream, retryTimer;
+
+function applyFeed(next) {
+  feed = next;
+  feed.at = performance.now();
+  const s = feed.song;
+  if (s) {
+    s.query = `queue=${encodeURIComponent(s.queue)}&item=${encodeURIComponent(s.item)}`;
+    Object.assign(s, { id: `${s.queue} ${s.item}`, art: s.cover, cover: "" });
+  }
+  show(feed.players);
+  ma?.setTitle(s ? (s.artist ? `${s.title} – ${s.artist}` : s.title) : "");
 }
+
+function dispatchEvent(dataLines) {
+  if (!dataLines.length) return false;
+  const raw = dataLines.join("\n");
+  dataLines.length = 0;
+  try {
+    applyFeed(JSON.parse(raw));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function connect(delay = 1000) {
+  clearTimeout(retryTimer);
+  stream?.abort();
+  const ctrl = (stream = new AbortController());
+  const url = `events${prefs.player ? `?queue=${encodeURIComponent(prefs.player)}` : ""}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "text/event-stream" },
+      signal: ctrl.signal,
+    });
+    if (ctrl.signal.aborted || stream !== ctrl) return;
+    if (!res.ok) {
+      if (res.status >= 400 && res.status < 500) {
+        feed = null;
+        ma?.setTitle("");
+        app.stop(T.expired);
+        return;
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    if (!res.body) throw new Error("No response stream");
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    const dataLines = [];
+    let wait = delay;
+    const handleLine = (rawLine) => {
+      const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+      if (!line) {
+        if (dispatchEvent(dataLines)) wait = 1000;
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line[5] === " " ? line.slice(6) : line.slice(5));
+      }
+    };
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        buf += decoder.decode();
+        if (buf) handleLine(buf);
+        if (dispatchEvent(dataLines)) wait = 1000;
+        break;
+      }
+      buf += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) !== -1) {
+        handleLine(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+      }
+    }
+    if (ctrl.signal.aborted || stream !== ctrl) return;
+    retryTimer = setTimeout(() => connect(Math.min(wait * 2, 10000)), wait);
+  } catch {
+    if (ctrl.signal.aborted || stream !== ctrl) return;
+    retryTimer = setTimeout(() => connect(Math.min(delay * 2, 10000)), delay);
+  }
+}
+
+addEventListener("pagehide", () => {
+  clearTimeout(retryTimer);
+  stream?.abort();
+});
 
 const player = {
   now() {
@@ -62,7 +129,7 @@ function show(list) {
 
 document.title = T.title;
 document.documentElement.lang = LANG;
-Object.assign(prefs, await fetch("prefs").then((r) => r.json()).catch(() => ({})));
+Object.assign(prefs, await fetch("prefs").then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
 const app = new App({ player, save });
 app.tools.prepend(picker);
 await app.open();

@@ -6,7 +6,6 @@ import asyncio
 import json
 import re
 from contextlib import suppress
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 from aiohttp import web
@@ -17,6 +16,8 @@ from music_assistant_models.media_items import Track
 from music_assistant.controllers.webserver.helpers.auth_middleware import get_current_user
 from music_assistant.models.plugin import PluginProvider
 
+from .page import build_page
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -24,13 +25,6 @@ if TYPE_CHECKING:
     from music_assistant_models.player_queue import PlayerQueue
     from music_assistant_models.queue_item import QueueItem
 
-WWW: Final = Path(__file__).parent / "www"
-CONTENT_TYPES: Final = {
-    ".html": "text/html",
-    ".js": "text/javascript",
-    ".css": "text/css",
-    ".woff2": "font/woff2",
-}
 EVENTS: Final = (
     EventType.QUEUE_ADDED,
     EventType.QUEUE_UPDATED,
@@ -53,11 +47,11 @@ NAME: Final = re.compile(r"[a-z0-9-]{1,40}")
 class AnimatedLyricsProvider(PluginProvider):
     """Shows the lyrics of the playing song, word by word, on a page of its own."""
 
-    _files: dict[str, tuple[bytes, str]]
+    _page: bytes
 
     async def handle_async_init(self) -> None:
-        """Read the files of the page."""
-        self._files = await asyncio.to_thread(_read_files)
+        """Build the self-contained lyrics page."""
+        self._page = await asyncio.to_thread(build_page)
 
     async def handle_page_request(self, request: web.Request, path: str) -> web.StreamResponse:
         """
@@ -70,8 +64,8 @@ class AnimatedLyricsProvider(PluginProvider):
             return await self._prefs(request)
         if request.method != "GET":
             return web.Response(status=405)
-        if file := self._files.get(path or "index.html"):
-            return web.Response(body=file[0], content_type=file[1], charset=_charset(file[1]))
+        if path in ("", "index.html"):
+            return web.Response(body=self._page, content_type="text/html", charset="utf-8")
         if path == "events":
             return await self._events(request)
         if path in ("song", "cover"):
@@ -82,7 +76,9 @@ class AnimatedLyricsProvider(PluginProvider):
 
     async def _events(self, request: web.Request) -> web.StreamResponse:
         """Stream what is playing, again at every change, until the page is closed."""
-        response = web.StreamResponse(headers={"X-Accel-Buffering": "no"})
+        response = web.StreamResponse(
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        )
         response.content_type = "text/event-stream"
         await response.prepare(request)
         wanted = request.query.get("queue")
@@ -176,20 +172,6 @@ class AnimatedLyricsProvider(PluginProvider):
             persistent=True,
         )
         return web.Response(status=204)
-
-
-def _read_files() -> dict[str, tuple[bytes, str]]:
-    """Return the content and content type of every file of the page, by its address."""
-    return {
-        path.relative_to(WWW).as_posix(): (path.read_bytes(), CONTENT_TYPES[path.suffix])
-        for path in WWW.rglob("*")
-        if path.suffix in CONTENT_TYPES
-    }
-
-
-def _charset(content_type: str) -> str | None:
-    """Return the charset of a file of the page."""
-    return "utf-8" if content_type.startswith("text/") else None
 
 
 def _image(item: QueueItem) -> MediaItemImage | None:

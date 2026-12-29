@@ -4130,6 +4130,7 @@ class App {
     this.fontBtn = $("[data-a=font]");
     this.dice = Math.floor(Math.random() * FACES.length);
     $("[data-a=full]").append(icon("fullscreen"));
+    if (document.fullscreenEnabled === false) $("[data-a=full]").hidden = true;
     if (onClose) {
       const x = Object.assign(document.createElement("button"), { className: "kv-btn kv-x", title: T.close });
       x.dataset.a = "close";
@@ -4203,7 +4204,7 @@ class App {
     clearTimeout(this.idle);
     removeEventListener("keydown", this.onKey, true);
     removeEventListener("resize", this.onResize);
-    if (document.fullscreenElement) document.exitFullscreen();
+    if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
     this.lock?.release?.();
     this.scene?.close();
     this.host.remove();
@@ -4234,7 +4235,7 @@ class App {
     }
     const a = b.dataset.a;
     if (a === "close") return this.close();
-    if (a === "full") document.fullscreenElement ? document.exitFullscreen() : this.host.requestFullscreen?.();
+    if (a === "full") (document.fullscreenElement ? document.exitFullscreen?.() : this.host.requestFullscreen?.())?.catch?.(() => {});
     else if (a === "color") {
       prefs.color = COLORS[(COLORS.indexOf(prefs.color) + 1) % COLORS.length];
       this.paint(this.palette);

@@ -71,17 +71,31 @@ async def _next(response):
 
 
 async def test_files(page):
-    """The page and everything it links to are served."""
+    """The page is served self-contained with inline CSS, fonts, and JS."""
     mass, _, session = page
     assert mass.get_provider_manifest(DOMAIN).tier == ProviderTier.COMMUNITY
-    www = FOLDER / "www"
-    files = [p.relative_to(www).as_posix() for p in www.rglob("*.*") if p.suffix != ".txt"]
-    assert len(files) > 5
-    for path in ["", *files]:
+    html = ""
+    for path in ("", "index.html"):
         async with session.get(path) as response:
             assert response.status == 200, path
+            assert response.content_type == "text/html"
             assert response.headers["Access-Control-Allow-Origin"] == "*"
-    for path in ("nothing", "..%2Fmanifest.json", "provider.py", "fonts/licenses/outfit-OFL.txt"):
+            html = await response.text()
+    assert html.count("data:font/woff2;base64,") == 5
+    assert 'rel="stylesheet"' not in html
+    assert not re.search(r"<script\b[^>]*\bsrc=", html, re.I)
+    assert "./fonts/" not in html
+    assert html.lower().count("</script>") == 1
+    assert "EventSource" not in html
+    for path in (
+        "nothing",
+        "..%2Fmanifest.json",
+        "provider.py",
+        "page.py",
+        "main.js",
+        "style.css",
+        "fonts/licenses/outfit-OFL.txt",
+    ):
         async with session.get(path) as response:
             assert response.status == 404, path
 
@@ -90,6 +104,8 @@ async def test_events_and_song(page):
     """The page hears of the song, of a seek and of the end, and gets the lyrics."""
     mass, queues, session = page
     async with session.get("events") as response:
+        assert response.content_type == "text/event-stream"
+        assert response.headers["Cache-Control"] == "no-cache"
         state = await _next(response)
         assert state["players"] == [{"id": "kitchen", "name": "Kitchen"}]
         assert (state["song"]["title"], state["playing"]) == ("Song", True)
@@ -145,6 +161,10 @@ async def test_prefs(page):
     for body, status in (("[]", 400), ("{", 400), ("x" * 5000, 413)):
         async with session.post("prefs", data=body) as response:
             assert response.status == status
+    async with session.post("prefs", json={"style": "wave", "color": "sunset"}) as response:
+        assert response.status == 204
+    async with session.get("prefs") as response:
+        assert await response.json() == {"style": "wave", "color": "sunset"}
     async with session.post("prefs", json={"style": "<b>", "offset": 1e9, "player": 5}) as response:
         assert response.status == 204
     async with session.get("prefs") as response:
