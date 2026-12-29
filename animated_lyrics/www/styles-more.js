@@ -14,6 +14,14 @@ const T = {
     now: "★ NOW SHOWING ★",
     scene: "SCENE",
     deck: "33⅓ RPM · STEREO",
+    inbox: "INBOX",
+    newMail: "NEW MAIL",
+    from: "From",
+    subj: "Subject",
+    toYou: "To: You · Live",
+    sideA: "SIDE A · 60",
+    pixelTape: "HI-BIAS · PIXEL",
+    vinylRpm: "33⅓ RPM · STEREO",
   },
   de: {
     page: "SEITE",
@@ -25,6 +33,14 @@ const T = {
     now: "★ JETZT IM KINO ★",
     scene: "SZENE",
     deck: "33⅓ U/MIN · STEREO",
+    inbox: "POSTEINGANG",
+    newMail: "NEUE MAIL",
+    from: "Von",
+    subj: "Betreff",
+    toYou: "An: Du · Live",
+    sideA: "SEITE A · 60",
+    pixelTape: "HI-BIAS · PIXEL",
+    vinylRpm: "33⅓ U/MIN · STEREO",
   },
 }[LANG];
 
@@ -106,31 +122,36 @@ const paletteHex = (S) => [0, 1, 2, 3, 4, 5].map((k) => S.css(`--t${k}`) || ["#f
 
 const tunnel = (S) => {
   S.el("div", "kv-m-tun-bg", S.root);
+  const rays = S.el("div", "kv-m-tun-rays", S.root);
+  for (let k = 0; k < 4; k++) {
+    const ray = S.el("i", "", rays);
+    ray.style.setProperty("--rc", S.tone(k));
+    ray.style.transform = `translate(0,-50%) rotate(${45 + k * 90}deg)`;
+  }
   const world = space(S, S.root, 9);
   const N = 8, D = 3.2, span = N * D;
   const gw = tall(S) ? 7.8 : 11.8, gh = tall(S) ? 9.6 : 7.0;
   const gates = Array.from({ length: N }, (_, k) => {
     const g = S.el("div", "kv-m-gate", world);
     const col = S.tone(k);
-    g.style.cssText = `width:${px(S, gw)};height:${px(S, gh)};border-color:${col};box-shadow:0 0 ${px(S, 0.45)} ${col},inset 0 0 ${px(S, 0.35)} ${col};border-radius:${px(S, k % 2 ? 1.8 : 0.35)};`;
+    g.style.cssText = `width:${px(S, gw)};height:${px(S, gh)};border-color:${col};box-shadow:0 0 ${px(S, 0.55)} ${col},inset 0 0 ${px(S, 0.42)} ${col};border-radius:${px(S, k % 2 ? 1.8 : 0.35)};`;
     g.prevZ = null;
     return g;
   });
-  const show = around(S, S.words.length, 1, 2, (j) => {
+  const show = around(S, S.words.length, 1, 0, (j) => {
     const w = S.words[j], f = S.face(w.line);
-    const e = tint(S, put(S, world, say(f, w.text), fit(S, f, w.text, tall(S) ? 2.15 : 2.55, S.mw * 0.8), type(f)), j);
+    const e = tint(S, put(S, world, say(f, w.text), fit(S, f, w.text, tall(S) ? 2.35 : 2.85, S.mw * 0.8), type(f)), j);
     e.classList.add("kv-m-tun-w");
     e.style.opacity = "0";
     return e;
   }, (e, d, fresh, j) => {
     const col = S.tone(j);
-    e.style.color = d === 0 ? "#ffffff" : col;
-    e.style.textShadow = d === 0 ? `0 0 ${px(S, 0.12)} #fff,0 0 ${px(S, 0.42)} ${col},0 ${px(S, 0.08)} 0 color-mix(in srgb,${col} 65%,#000)` : `0 0 ${px(S, 0.25)} ${col}`;
-    const z = d < 0 ? 4.8 : -d * 5.2;
-    const y = d < 0 ? 0.6 : d === 0 ? 0.45 : d === 1 ? (tall(S) ? -3.6 : -3.1) : (tall(S) ? -6.2 : -5.4);
-    const r = d === 0 ? 0 : (j % 2 ? 5 : -5) * Math.min(1, Math.abs(d));
-    move(S, e, `${at(S, 0, y, z)} rotateZ(${r}deg)${MID}`, fresh ? 0 : quick(S.words[Math.max(0, j - d)], 480));
-    e.style.opacity = d < 0 ? "0" : d === 0 ? "1" : d === 1 ? "0.48" : "0.2";
+    const depth = [1, 2, 3, 4].map((n) => `0 ${px(S, n * 0.04)} ${px(S, n * 0.015)} color-mix(in srgb,${col} ${75 - n * 12}%,#000)`).join(",");
+    e.style.color = "#ffffff";
+    e.style.textShadow = `${depth},0 0 ${px(S, 0.14)} #fff,0 0 ${px(S, 0.46)} ${col},0 0 ${px(S, 0.9)} ${col}`;
+    const z = d < 0 ? 5.5 : 0;
+    move(S, e, `${at(S, 0, 0, z)} rotateZ(${d < 0 ? (j % 2 ? 12 : -12) : 0}deg)${MID}`, fresh ? 0 : quick(S.words[Math.max(0, j - d)], 420));
+    e.style.opacity = d < 0 ? "0" : "1";
   });
   return {
     step(i) {
@@ -139,9 +160,9 @@ const tunnel = (S) => {
         const z = ((k * D + shift) % span) - (N - 1.5) * D;
         const wrapped = g.prevZ !== null && z < g.prevZ - D;
         g.prevZ = z;
-        const op = Math.max(0.08, Math.min(0.92, (z + (N - 1.5) * D) / (span * 0.8)));
+        const op = Math.max(0.12, Math.min(0.95, (z + (N - 1.5) * D) / (span * 0.8)));
         g.style.opacity = op.toFixed(2);
-        move(S, g, `${at(S, 0, 0, z)} rotateZ(${(k * 7 + (i % 6) * 2) % 360 * (k % 2 ? 0.15 : -0.15)}deg)${MID}`, wrapped ? 0 : 480, OUT);
+        move(S, g, `${at(S, 0, 0, z)} rotateZ(${(k * 9 + (i % 8) * 3) % 360 * (k % 2 ? 0.15 : -0.15)}deg)${MID}`, wrapped ? 0 : 480, OUT);
       });
       show(i);
     },
@@ -158,6 +179,7 @@ const book = (S) => {
   rig.style.cssText = `width:${px(S, bw)};height:${px(S, bh)};transform:${MID} rotateX(${isTall ? 9 : 14}deg) rotateY(${isTall ? 0 : -4}deg)`;
   const cover = S.el("div", "kv-m-cover", rig);
   cover.style.transform = `translateZ(${px(S, -0.09)})`;
+  S.el("div", "kv-m-book-glow", rig).style.transform = `translateZ(${px(S, -0.18)})`;
   S.el("div", "kv-m-ribbon", rig).style.transform = `translateZ(${px(S, -0.04)})`;
   const left = S.el("div", "kv-m-pg kv-m-pg-l", rig);
   const right = S.el("div", "kv-m-pg kv-m-pg-r", rig);
@@ -251,15 +273,15 @@ const domino = byLine((S, line, box, id) => {
   const isTall = tall(S), f = S.face(id);
   const world = space(S, box, 11);
   const floor = S.el("div", "kv-m-floor", world);
-  const cw = isTall ? 4.4 : 3.9, ch = isTall ? 2.6 : 2.8;
-  const dx = isTall ? 1.55 : 3.65, dz = isTall ? 2.1 : 1.75;
-  floor.style.cssText = `width:${px(S, 38)};height:${px(S, 38)};--g:${px(S, 1.4)};transform:translate3d(0,${px(S, ch * 0.56)},${px(S, -line.words.length * dz * 0.5)}) rotateX(78deg)${MID}`;
+  const cw = isTall ? 4.6 : 4.5, ch = isTall ? 2.8 : 3.1;
+  const dx = isTall ? 2.1 : 5.1, dz = isTall ? 2.4 : 2.1;
+  floor.style.cssText = `width:${px(S, 42)};height:${px(S, 42)};--g:${px(S, 1.4)};transform:translate3d(0,${px(S, ch * 0.56)},${px(S, -line.words.length * dz * 0.5)}) rotateX(78deg)${MID}`;
 
   const cards = line.words.map((w, k) => {
     const col = S.tone(id + k);
     const e = S.el("div", "kv-m-slab", world);
-    const sz = fit(S, f, w.text, isTall ? 1.25 : 1.35, cw * 0.82);
-    e.style.cssText = `width:${px(S, cw)};height:${px(S, ch)};margin-left:${px(S, -cw / 2)};margin-top:${px(S, -ch / 2)};background:${col};color:var(--ton);border-color:color-mix(in srgb,${col} 55%,#fff);box-shadow:0 ${px(S, 0.25)} ${px(S, 0.8)} rgba(0,0,0,.45),0 0 ${px(S, 0.35)} color-mix(in srgb,${col} 50%,transparent);${type(f)}font-size:${px(S, sz)}`;
+    const sz = fit(S, f, w.text, isTall ? 1.35 : 1.55, cw * 0.82);
+    e.style.cssText = `width:${px(S, cw)};height:${px(S, ch)};margin-left:${px(S, -cw / 2)};margin-top:${px(S, -ch / 2)};background:linear-gradient(135deg,color-mix(in srgb,${col} 85%,#fff) 0%,${col} 48%,color-mix(in srgb,${col} 78%,#000) 100%);color:var(--ton);border-color:color-mix(in srgb,${col} 55%,#fff);border-bottom-color:color-mix(in srgb,${col} 50%,#000);box-shadow:0 ${px(S, 0.35)} ${px(S, 0.9)} rgba(0,0,0,.5),0 0 ${px(S, 0.5)} color-mix(in srgb,${col} 55%,transparent);${type(f)}font-size:${px(S, sz)}`;
     S.el("small", "kv-m-slab-n", e, String(k + 1).padStart(2, "0"));
     S.el("span", "kv-m-slab-t", e, say(f, w.text));
     e.px = k * dx;
@@ -274,10 +296,10 @@ const domino = byLine((S, line, box, id) => {
       cards.forEach((c, j) => {
         const past = j < k, cur = j === k;
         const rot = past ? -62 : cur ? 0 : -6;
-        const sc = cur ? 1.08 : past ? 0.96 : 0.94;
-        const lift = cur ? 0.45 : 0;
+        const sc = cur ? 1.08 : past ? 0.94 : 0.96;
+        const lift = cur ? 0.55 : 0;
         move(S, c, `${at(S, c.px, 0, c.pz + lift)} rotateX(${rot}deg) scale(${sc})`, ms, cur ? BACK : OUT);
-        c.style.opacity = cur ? "1" : past ? "0.62" : "0.78";
+        c.style.opacity = cur ? "1" : past ? "0.6" : "0.88";
       });
       const yaw = isTall ? (k % 2 ? 7 : -7) : (k % 2 ? 12 : -12);
       move(S, world, `${at(S, 0, isTall ? -0.35 : -0.15, 0.8)} rotateX(-13deg) rotateY(${yaw}deg) ${at(S, -act.px, 0, -act.pz)}`, ms);
@@ -290,7 +312,10 @@ const domino = byLine((S, line, box, id) => {
 /* ---------- single words ---------- */
 
 const prismSplit = (S) => {
+  const flare = S.el("div", "kv-m-flare", S.root);
   const beam = S.el("div", "kv-m-beam", S.root);
+  const beam2 = S.el("div", "kv-m-beam kv-m-beam2", S.root);
+  const beam3 = S.el("div", "kv-m-beam kv-m-beam3", S.root);
   const trail = S.el("div", "kv-m-trail", S.root);
   let old;
   return {
@@ -298,33 +323,47 @@ const prismSplit = (S) => {
       const w = S.words[i], f = S.face(w.line), isTall = tall(S);
       if (old) {
         const o = old;
-        S.leave(o, [{ opacity: 1, transform: o.style.transform }, { opacity: 0, transform: `${o.style.transform} scale(1.18)`, filter: `blur(${px(S, 0.14)})` }], 190);
+        S.leave(o, [{ opacity: 1, transform: o.style.transform }, { opacity: 0, transform: `${o.style.transform} translateY(-.22em) scale(1.06)`, filter: `blur(${px(S, 0.1)})` }], 130);
       }
       trail.textContent = trailText(S, w, i, 2);
-      const colA = S.tone(i), colB = S.tone(i + 2);
-      beam.style.background = `linear-gradient(90deg, transparent, ${colA} 32%, #fff 50%, ${colB} 68%, transparent)`;
-      S.pose(beam, { r: (i % 2 ? 1 : -1) * (16 + (i % 3) * 5), y: (rnd(i) - 0.5) * 0.6, o: 0.45 }, 420);
+      const colA = S.tone(i), colB = S.tone(i + 2), colC = S.tone(i + 4);
+      const ang = (i % 2 ? 1 : -1) * (14 + (i % 3) * 5);
+      beam.style.background = `linear-gradient(90deg, transparent, ${colA} 28%, #fff 50%, ${colB} 72%, transparent)`;
+      beam2.style.background = `linear-gradient(90deg, transparent, ${colC} 38%, transparent 78%)`;
+      beam3.style.background = `linear-gradient(90deg, transparent, ${colB} 45%, #fff 50%, ${colA} 55%, transparent)`;
+      flare.style.background = `radial-gradient(closest-side, #ffffff 0%, ${colA} 32%, transparent 72%)`;
+      S.pose(beam, { r: ang, o: 0.62 }, 420);
+      S.pose(beam2, { r: -ang * 1.15, o: 0.42 }, 420);
+      S.pose(beam3, { r: ang * 0.25, o: 0.36 }, 420);
+      S.pose(flare, { s: 1.05 + (i % 3) * 0.12, o: 0.38 }, 380);
 
       const text = say(f, w.text);
       const ic = S.icon(w);
-      const sz = fit(S, f, w.text, isTall ? 2.2 : 2.9, ic ? S.mw * 0.72 : S.mw * 0.86);
+      const boost = f.id === "handwriting" ? 1.15 : 1;
+      const sz = fit(S, f, w.text, (isTall ? 2.45 : 3.25) * boost, ic ? S.mw * 0.72 : S.mw * 0.88);
       const wrap = (old = S.el("div", "kv-w kv-m-prism", S.root));
       wrap.style.cssText = `${type(f)}font-size:${px(S, sz)}`;
       const c1 = S.el("span", "kv-m-prism-g", wrap, text);
       const c2 = S.el("span", "kv-m-prism-g", wrap, text);
+      const c3 = S.el("span", "kv-m-prism-g", wrap, text);
       const main = S.el("span", "kv-m-prism-main", wrap, text);
       if (ic) main[w.i % 2 ? "append" : "prepend"](ic);
       c1.style.color = colA;
       c2.style.color = colB;
-      S.pose(wrap, { r: (i % 2 ? -2.5 : 2.5) }, 0);
+      c3.style.color = colC;
+      S.pose(wrap, { r: (i % 2 ? -2.2 : 2.2) }, 0);
       const ms = quick(w, 460);
       S.anim(c1, [
-        { transform: "translate(-1.35em,-.28em) skewX(-18deg)", opacity: 0.9 },
-        { transform: "translate(-.06em,.015em)", opacity: 0.85 },
+        { transform: "translate(-.55em,-.08em) skewX(-10deg)", opacity: 0.78 },
+        { transform: "translate(-.07em,.02em)", opacity: 0.72 },
       ], { duration: ms, easing: BACK });
       S.anim(c2, [
-        { transform: "translate(1.35em,.28em) skewX(18deg)", opacity: 0.9 },
-        { transform: "translate(.06em,-.015em)", opacity: 0.85 },
+        { transform: "translate(.55em,.08em) skewX(10deg)", opacity: 0.78 },
+        { transform: "translate(.07em,-.02em)", opacity: 0.72 },
+      ], { duration: ms, easing: BACK });
+      S.anim(c3, [
+        { transform: "translate(0,-.24em)", opacity: 0.48 },
+        { transform: "translate(0,-.045em)", opacity: 0.4 },
       ], { duration: ms, easing: BACK });
       S.anim(main, [
         { transform: "scale(.72)", opacity: 0 },
@@ -337,10 +376,12 @@ const prismSplit = (S) => {
 
 const neonSign = (S) => {
   const isTall = tall(S);
+  const wallGlow = S.el("div", "kv-m-neon-glow", S.root);
   const board = S.el("div", "kv-m-neon-board", S.root);
   board.style.cssText = `width:${px(S, Math.min(S.vw * 0.9, isTall ? 8.1 : 12.6))};height:${px(S, Math.min(S.vh * 0.56, isTall ? 5.6 : 5.0))}`;
   S.el("i", "kv-m-neon-hang l", board);
   S.el("i", "kv-m-neon-hang r", board);
+  for (const pos of ["tl", "tr", "bl", "br"]) S.el("i", `kv-m-rivet ${pos}`, board);
   const inner = S.el("div", "kv-m-neon-inner", board);
   const trail = S.el("div", "kv-m-neon-trail", inner);
   const slot = S.el("div", "kv-m-neon-slot", inner);
@@ -349,18 +390,19 @@ const neonSign = (S) => {
   return {
     step(i) {
       const w = S.words[i], f = S.face(w.line), col = S.tone(i), frameCol = S.tone(i + 3);
+      wallGlow.style.background = `radial-gradient(50% 48% at 50% 50%, color-mix(in srgb,${col} 36%,transparent), color-mix(in srgb,${frameCol} 16%,transparent) 52%, transparent 78%)`;
       board.style.borderColor = col;
-      board.style.boxShadow = `0 0 ${px(S, 0.32)} ${col},inset 0 0 ${px(S, 0.28)} ${col},0 ${px(S, 0.4)} ${px(S, 1.2)} rgba(0,0,0,.65)`;
+      board.style.boxShadow = `0 0 ${px(S, 0.36)} ${col},inset 0 0 ${px(S, 0.32)} ${col},0 ${px(S, 0.4)} ${px(S, 1.3)} rgba(0,0,0,.7)`;
       inner.style.borderColor = frameCol;
-      inner.style.boxShadow = `0 0 ${px(S, 0.2)} ${frameCol},inset 0 0 ${px(S, 0.16)} ${frameCol}`;
+      inner.style.boxShadow = `0 0 ${px(S, 0.24)} ${frameCol},inset 0 0 ${px(S, 0.2)} ${frameCol}`;
       trail.textContent = trailText(S, w, i, 2);
       trail.style.color = frameCol;
       old?.remove();
       const ic = S.icon(w);
-      const sz = fit(S, f, w.text, isTall ? 1.9 : 2.35, ic ? maxW * 0.72 : maxW);
+      const sz = fit(S, f, w.text, isTall ? 2.1 : 2.65, ic ? maxW * 0.72 : maxW);
       const e = (old = S.el("div", "kv-m-neon-w", slot, say(f, w.text)));
       if (ic) e[w.i % 2 ? "append" : "prepend"](ic);
-      e.style.cssText = `${type(f)}font-size:${px(S, sz)};color:#ffffff;text-shadow:0 0 ${px(S, 0.04)} #fff,0 0 ${px(S, 0.16)} ${col},0 0 ${px(S, 0.38)} ${col},0 0 ${px(S, 0.7)} ${col}`;
+      e.style.cssText = `${type(f)}font-size:${px(S, sz)};color:#ffffff;text-shadow:0 0 ${px(S, 0.05)} #fff,0 0 ${px(S, 0.18)} ${col},0 0 ${px(S, 0.44)} ${col},0 0 ${px(S, 0.85)} ${col}`;
       if (!S.jump) {
         S.anim(e, [
           { opacity: 0.15 }, { opacity: 1, offset: 0.18 }, { opacity: 0.35, offset: 0.3 },
@@ -373,50 +415,84 @@ const neonSign = (S) => {
 
 const fireworks = (S) => {
   const parts = [];
+  const blooms = [];
   const colors = paletteHex(S);
   const burst = (cx, cy, count, baseHueIdx) => {
+    const col0 = colors[baseHueIdx % colors.length];
+    blooms.push({ x: cx, y: cy, r: Math.min(S.W, S.H) * 0.22, life: 0, max: 0.55, col: col0 });
     for (let k = 0; k < count; k++) {
-      const ang = (k / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
-      const spd = (0.18 + Math.random() * 0.55) * Math.min(S.W, S.H);
+      const ang = (k / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+      const spd = (0.2 + Math.random() * 0.58) * Math.min(S.W, S.H);
       parts.push({
-        x: cx, y: cy, px: cx, py: cy,
-        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - S.H * 0.08,
-        life: 0, max: 0.9 + Math.random() * 0.65,
+        x: cx, y: cy, trail: [[cx, cy]],
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - S.H * 0.09,
+        life: 0, max: 0.95 + Math.random() * 0.65,
         col: colors[(baseHueIdx + k) % colors.length],
-        sz: Math.max(2, (0.04 + Math.random() * 0.05) * S.u),
-        kind: k % 5 === 0 ? 1 : 0,
+        sz: Math.max(2.2, (0.045 + Math.random() * 0.055) * S.u),
+        kind: k % 7 === 0 ? 2 : k % 4 === 0 ? 1 : 0,
       });
     }
   };
   S.canvas((ctx, dt) => {
+    for (let k = blooms.length - 1; k >= 0; k--) {
+      const b = blooms[k];
+      b.life += dt;
+      if (b.life >= b.max) { blooms.splice(k, 1); continue; }
+      const p = b.life / b.max;
+      const rad = b.r * (0.4 + p * 0.9);
+      const grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, rad);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.28, b.col);
+      grad.addColorStop(1, "transparent");
+      ctx.globalAlpha = (1 - p) * 0.42;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
     for (let k = parts.length - 1; k >= 0; k--) {
       const p = parts[k];
       p.life += dt;
       if (p.life >= p.max) { parts.splice(k, 1); continue; }
-      p.px = p.x; p.py = p.y;
       p.vx *= Math.pow(0.28, dt);
-      p.vy = p.vy * Math.pow(0.32, dt) + S.H * 0.28 * dt;
+      p.vy = p.vy * Math.pow(0.32, dt) + S.H * 0.25 * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
+      p.trail.push([p.x, p.y]);
+      if (p.trail.length > 6) p.trail.shift();
       const a = Math.max(0, 1 - p.life / p.max);
       ctx.globalAlpha = a * 0.95;
-      if (p.kind) {
+      if (p.kind === 2) {
+        // 4-point star glint
+        ctx.fillStyle = "#fff";
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        const s = p.sz * 2.1 * (0.6 + 0.4 * Math.sin(p.life * 28));
+        ctx.fillRect(-s, -s * 0.2, s * 2, s * 0.4);
+        ctx.fillRect(-s * 0.2, -s, s * 0.4, s * 2);
+        ctx.restore();
+      } else if (p.kind === 1) {
         ctx.fillStyle = p.col;
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.rotate(p.life * 8);
-        ctx.fillRect(-p.sz * 1.4, -p.sz * 0.55, p.sz * 2.8, p.sz * 1.1);
+        ctx.rotate(p.life * 9);
+        ctx.fillRect(-p.sz * 1.5, -p.sz * 0.6, p.sz * 3, p.sz * 1.2);
         ctx.restore();
       } else {
         ctx.strokeStyle = p.col;
-        ctx.lineWidth = p.sz;
         ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(p.px, p.py);
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
+        for (let t = 1; t < p.trail.length; t++) {
+          const frac = t / p.trail.length;
+          ctx.globalAlpha = a * frac * 0.95;
+          ctx.lineWidth = p.sz * frac;
+          ctx.beginPath();
+          ctx.moveTo(p.trail[t - 1][0], p.trail[t - 1][1]);
+          ctx.lineTo(p.trail[t][0], p.trail[t][1]);
+          ctx.stroke();
+        }
       }
     }
   });
+  const ring = S.el("div", "kv-m-fw-ring", S.root);
   const trail = S.el("div", "kv-m-trail", S.root);
   let old;
   return {
@@ -427,15 +503,22 @@ const fireworks = (S) => {
         S.leave(o, [{ opacity: 1, transform: o.style.transform }, { opacity: 0, transform: `${o.style.transform} scale(1.4)` }], 220);
       }
       trail.textContent = trailText(S, w, i, 2);
-      const sx = S.W * (i % 2 ? 0.34 : 0.66), sy = S.H * 0.38;
-      burst(S.W * 0.5, S.H * 0.48, 34, i);
-      burst(sx, sy, 22, i + 2);
-      if (parts.length > 260) parts.splice(0, parts.length - 260);
+      ring.style.borderColor = col;
+      ring.style.boxShadow = `0 0 ${px(S, 0.35)} ${col}`;
+      S.anim(ring, [
+        { transform: "translate(-50%,-50%) scale(.2)", opacity: 0.9 },
+        { transform: "translate(-50%,-50%) scale(2.8)", opacity: 0 },
+      ], { duration: 640, easing: OUT });
+      const sx = S.W * (i % 2 ? 0.32 : 0.68), sy = S.H * 0.36;
+      burst(S.W * 0.5, S.H * 0.48, 36, i);
+      burst(sx, sy, 26, i + 2);
+      if (parts.length > 320) parts.splice(0, parts.length - 320);
+      if (blooms.length > 6) blooms.splice(0, blooms.length - 6);
       const ic = S.icon(w);
-      const sz = fit(S, f, w.text, isTall ? 2.25 : 2.95, ic ? S.mw * 0.72 : S.mw * 0.86);
+      const sz = fit(S, f, w.text, isTall ? 2.5 : 3.25, ic ? S.mw * 0.72 : S.mw * 0.88);
       const e = (old = S.el("div", "kv-w kv-m-fw", S.root, say(f, w.text)));
       if (ic) e[w.i % 2 ? "append" : "prepend"](ic);
-      e.style.cssText = `${type(f)}font-size:${px(S, sz)};color:${col};text-shadow:0 0 ${px(S, 0.35)} ${col}`;
+      e.style.cssText = `${type(f)}font-size:${px(S, sz)};color:${col};text-shadow:0 0 ${px(S, 0.42)} ${col},0 0 ${px(S, 0.85)} ${col}`;
       S.enter(e, { s: 0.28, o: 0, r: i % 2 ? -10 : 10 }, { s: 1, o: 1, r: i % 2 ? -2.5 : 2.5 }, quick(w, 420), BACK);
     },
   };
@@ -464,6 +547,7 @@ const comicStrip = byLine((S, line, box, id) => {
     const col = S.tone(id + k);
     p.style.setProperty("--pcol", col);
     S.el("span", "kv-m-pnum", p, String(k + 1).padStart(2, "0"));
+    S.el("span", "kv-m-pdots", p, "•••");
     const t = S.el("div", "kv-m-ptxt", p, say(f, w.text));
     const sz = fit(S, f, w.text, Math.min(cellH * 0.56, 1.85), cellW * 0.8);
     t.style.cssText = `${type(f)}font-size:${px(S, sz)}`;
@@ -493,22 +577,48 @@ const comicStrip = byLine((S, line, box, id) => {
 
 const waveRibbon = (S) => {
   const colors = paletteHex(S);
+  const motes = Array.from({ length: 24 }, (_, k) => ({ x: Math.random(), y: 0.25 + Math.random() * 0.55, v: 0.015 + Math.random() * 0.025, s: 1.5 + Math.random() * 2.5, c: colors[k % colors.length] }));
   let phase = 0, ampKick = 0;
   S.canvas((ctx, dt, w, h) => {
     phase += dt * 1.4;
-    ampKick = Math.max(0, ampKick - dt * 1.9);
-    const amp = h * (0.045 + ampKick * 0.045);
+    ampKick = Math.max(0, ampKick - dt * 1.8);
+    const amp = h * (0.055 + ampKick * 0.055);
     for (let b = 0; b < 4; b++) {
+      const base = h * (0.38 + b * 0.09);
+      const col = colors[b % colors.length];
       ctx.beginPath();
-      const base = h * (0.4 + b * 0.075);
-      for (let x = 0; x <= w; x += 18) {
+      for (let x = 0; x <= w; x += 16) {
         const y = base + Math.sin((x / w) * Math.PI * 2.2 + phase + b * 1.1) * amp;
         if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = colors[b % colors.length];
-      ctx.lineWidth = Math.max(3, S.u * (0.12 + (b === 1 ? 0.08 : 0)));
-      ctx.globalAlpha = 0.24 + (b === 1 ? 0.14 : 0);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, base - amp, 0, Math.min(h, base + h * 0.36));
+      grad.addColorStop(0, col);
+      grad.addColorStop(1, "transparent");
+      ctx.fillStyle = grad;
+      ctx.globalAlpha = 0.22 + (b === 1 ? 0.1 : 0);
+      ctx.fill();
+
+      // Bright crest line on top of each aurora ribbon
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 16) {
+        const y = base + Math.sin((x / w) * Math.PI * 2.2 + phase + b * 1.1) * amp;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2, S.u * 0.055);
+      ctx.globalAlpha = 0.68;
       ctx.stroke();
+    }
+    for (const m of motes) {
+      m.x = (m.x + dt * m.v * (1 + ampKick * 2)) % 1;
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = m.c;
+      ctx.beginPath();
+      ctx.arc(m.x * w, (m.y + Math.sin(phase * 1.3 + m.x * 8) * 0.04) * h, m.s, 0, Math.PI * 2);
+      ctx.fill();
     }
   });
   const lines = byLine((S, line, box, id) => {
@@ -516,18 +626,18 @@ const waveRibbon = (S) => {
     const twoRows = isTall ? n > 3 : n > 5;
     const cut = twoRows ? Math.ceil(n / 2) : n;
     const rows = twoRows ? [line.words.slice(0, cut), line.words.slice(cut)] : [line.words];
-    const gap = 0.42;
+    const gap = 0.44;
     const rowSize = rows.map((r) => {
       const total = r.reduce((a, w) => a + wide(S, f, say(f, w.text)), 0);
-      const avail = S.vw * 0.84 - gap * Math.max(0, r.length - 1);
-      return Math.min(isTall ? 1.55 : 1.75, avail / Math.max(0.2, total));
+      const avail = S.vw * 0.86 - gap * Math.max(0, r.length - 1);
+      return Math.min(isTall ? 1.7 : 1.95, avail / Math.max(0.2, total));
     });
     const sz = Math.min(...rowSize);
     const es = [];
     rows.forEach((r, ri) => {
       const totalW = r.reduce((a, w) => a + wide(S, f, say(f, w.text)) * sz, 0) + gap * Math.max(0, r.length - 1);
       let x = -totalW / 2;
-      const yBase = rows.length === 1 ? 0 : ri === 0 ? -1.45 : 1.45;
+      const yBase = rows.length === 1 ? 0 : ri === 0 ? -1.55 : 1.55;
       r.forEach((w) => {
         const ww = wide(S, f, say(f, w.text)) * sz;
         const cx = x + ww / 2;
@@ -550,8 +660,9 @@ const waveRibbon = (S) => {
         es.forEach((e, j) => {
           const cur = j === k, past = j < k;
           e.classList.toggle("now", cur);
-          e.style.color = cur ? e.col : past ? "var(--fg)" : "var(--fg)";
-          S.pose(e, { x: e.cx, y: e.wy + (cur ? -0.45 : 0), s: cur ? 1.16 : 1, o: cur ? 1 : past ? 0.86 : 0.28, r: cur ? -3 : 0 }, ms, cur ? BACK : OUT);
+          e.style.color = cur ? e.col : "var(--fg)";
+          e.style.textShadow = cur ? `0 0 ${px(S, 0.35)} ${e.col}` : "";
+          S.pose(e, { x: e.cx, y: e.wy + (cur ? -0.45 : 0), s: cur ? 1.2 : 1, o: cur ? 1 : past ? 0.9 : 0.32, r: cur ? -3 : 0 }, ms, cur ? BACK : OUT);
         });
       },
       leave: (b) => S.leave(b, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-10%)" }], 280),
@@ -564,6 +675,7 @@ const magazine = byLine((S, line, box, id) => {
   const isTall = tall(S);
   const card = S.el("div", "kv-m-mag", box);
   card.style.cssText = `width:${px(S, isTall ? Math.min(S.vw * 0.92, 8.3) : Math.min(S.vw * 0.88, 12.8))};height:${px(S, isTall ? Math.min(S.vh * 0.68, 11.2) : Math.min(S.vh * 0.74, 6.8))}`;
+  S.el("i", "kv-m-mag-spine", card).style.background = `linear-gradient(${S.tone(id)}, ${S.tone(id + 2)})`;
   const head = S.el("div", "kv-m-mag-hd", card);
   S.el("span", "", head, `${T.issue} № ${String(id + 1).padStart(2, "0")}`);
   const sw = S.el("div", "kv-m-mag-sw", head);
@@ -595,7 +707,7 @@ const magazine = byLine((S, line, box, id) => {
       bar.style.background = S.tone(id + k);
       es.forEach((e, j) => {
         const cur = j === k, past = j < k;
-        e.style.opacity = cur ? "1" : past ? "0.88" : "0.18";
+        e.style.opacity = cur ? "1" : past ? "0.9" : "0.28";
         e.style.background = cur ? S.tone(id + j) : "transparent";
         e.style.color = cur ? "var(--ton)" : "#161219";
         if (cur && !S.jump) S.anim(e, [{ transform: "translateY(.16em) scale(.92)" }, { transform: "none" }], quick(w, 340));
@@ -625,9 +737,9 @@ const arcade = byLine((S, line, box, id) => {
     S.el("div", "kv-m-arc-ready", field, T.ready);
   } else {
     const stars = S.el("div", "kv-m-arc-stars", field);
-    for (let s = 0; s < 22; s++) {
-      const dot = S.el("i", "", stars);
-      dot.style.cssText = `left:${(rnd(id * 11 + s) * 96).toFixed(1)}%;top:${(rnd(s * 7 + id) * 84).toFixed(1)}%;background:${S.tone(s)}`;
+    for (let s = 0; s < 30; s++) {
+      const dot = S.el("i", s % 6 === 0 ? "big" : "", stars);
+      dot.style.cssText = `left:${(rnd(id * 11 + s) * 96).toFixed(1)}%;top:${(rnd(s * 7 + id) * 84).toFixed(1)}%;background:${S.tone(s)};box-shadow:0 0 6px ${S.tone(s)}`;
     }
   }
   const f = S.base ? S.base : { family: '"KV Tech", "Courier New", monospace', wt: 700, up: true, ls: ".02em" };
@@ -745,6 +857,7 @@ const turntable = byLine((S, line, box, id) => {
   const discSize = isTall ? Math.min(S.vw * 0.56, 4.9) : Math.min(S.vh * 0.62, 5.8);
   discWrap.style.cssText = `width:${px(S, discSize)};height:${px(S, discSize)}`;
   const vinyl = S.el("div", "kv-m-vinyl", discWrap);
+  S.el("div", "kv-m-strobe", vinyl);
   const label = S.el("div", "kv-m-label", vinyl);
   label.style.background = S.song?.cover ? `center/cover url("${S.song.cover}")` : `radial-gradient(circle, ${S.tone(id + 1)}, ${S.tone(id)} 68%)`;
   S.el("i", "kv-m-hole", label);
@@ -789,7 +902,7 @@ const turntable = byLine((S, line, box, id) => {
       arm.style.transform = `rotate(${(18 + pct * 14).toFixed(1)}deg)`;
       es.forEach((e, j) => {
         const cur = j === k, past = j < k;
-        e.style.opacity = j <= k ? "1" : "0.2";
+        e.style.opacity = j <= k ? "1" : "0.34";
         e.style.background = cur ? S.tone(id + j) : "transparent";
         e.style.color = cur ? "var(--ton)" : past ? "#f4f1ea" : "#f4f1ea";
         if (cur && !S.jump) S.anim(e, [{ transform: "scale(1.1)" }, { transform: "scale(1)" }], quick(w, 280));
@@ -803,10 +916,548 @@ const turntable = byLine((S, line, box, id) => {
   };
 });
 
+const escXml = (s) => String(s || "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+const fmtTime = (sec) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+const cassette3d = (S) => {
+  const isTall = tall(S);
+  const colors = paletteHex(S);
+  const W = 160, H = 104;
+  const cw = isTall ? Math.min(S.vw * 0.88, 8.2) : Math.min(S.vw * 0.62, 8.8);
+  const ch = cw * (H / W);
+  const stars = Array.from({ length: 34 }, (_, k) => ({
+    x: rnd(k * 3 + 1),
+    y: rnd(k * 7 + 2) * 0.62,
+    s: k % 4 === 0 ? 4 : 2,
+    c: colors[k % colors.length],
+    ph: rnd(k * 11 + 5) * 6.28,
+  }));
+
+  let spinAngle = 0, progress = 0, beat = 0, curLine = -1, clock = 0;
+  let lineEs = [];
+
+  const world = space(S, S.root, 12);
+  const rig = S.el("div", "kv-m-cas-rig", world);
+  rig.style.cssText = `width:${px(S, cw)};height:${px(S, ch)};margin-left:${px(S, -cw / 2)};margin-top:${px(S, -ch * (isTall ? 0.56 : 0.64))}`;
+
+  // 4 chunky extruded depth slices behind the cassette front
+  for (let d = 4; d >= 1; d--) {
+    const sl = S.el("div", "kv-m-cas-slice", rig);
+    sl.style.transform = `translateZ(${px(S, -d * 0.14)})`;
+    sl.style.background = d === 4 ? "#0b0816" : d === 3 ? "#130f24" : "#1c1633";
+    sl.style.borderColor = d === 1 ? colors[0] : "#2b2447";
+  }
+
+  const front = S.el("div", "kv-m-cas-front", rig);
+  const pxCanvas = document.createElement("canvas");
+  pxCanvas.width = W;
+  pxCanvas.height = H;
+  pxCanvas.className = "kv-m-cas-px";
+  front.append(pxCanvas);
+  const pctx = pxCanvas.getContext("2d");
+
+  const paintCas = () => {
+    const c = pctx;
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, W, H);
+    const colA = colors[0] || "#ff4d6d";
+    const colB = colors[1] || "#ffc400";
+    const colC = colors[2] || "#2ee6a6";
+    const colD = colors[3] || "#29b6ff";
+
+    // Outer pixel shell silhouette (chamfered corners)
+    c.fillStyle = "#1f1a33";
+    c.fillRect(4, 2, W - 8, H - 4);
+    c.fillRect(2, 4, W - 4, H - 8);
+    // Crisp 2px pixel highlight & shadow bevels
+    c.fillStyle = "#483f6b";
+    c.fillRect(4, 2, W - 8, 2);
+    c.fillRect(2, 4, 2, H - 10);
+    c.fillStyle = "#0e0a1a";
+    c.fillRect(4, H - 4, W - 8, 2);
+    c.fillRect(W - 4, 4, 2, H - 8);
+    // Inner shell recess
+    c.fillStyle = "#292242";
+    c.fillRect(6, 6, W - 12, H - 12);
+    // Top subtle grip notches
+    for (let x = 28; x < W - 28; x += 6) {
+      c.fillStyle = "#18132a";
+      c.fillRect(x, 3, 3, 2);
+    }
+
+    // Retro striped cassette sticker band across upper half
+    c.fillStyle = "#f5efe0";
+    c.fillRect(12, 10, W - 24, 34);
+    c.fillStyle = colA; c.fillRect(12, 10, W - 24, 6);
+    c.fillStyle = colB; c.fillRect(12, 16, W - 24, 4);
+    c.fillStyle = colC; c.fillRect(12, 40, W - 24, 4);
+    c.fillStyle = "#18132a"; c.fillRect(12, 10, W - 24, 1); c.fillRect(12, 43, W - 24, 1);
+    // Corner tape label blocks
+    c.fillStyle = "#18132a";
+    c.fillRect(16, 12, 2, 2);
+    c.fillStyle = colD;
+    c.fillRect(W - 30, 12, 14, 2);
+
+    // Dark recessed pixel tape window
+    c.fillStyle = "#0a0713";
+    c.fillRect(20, 48, W - 40, 28);
+    c.fillStyle = "#3f365c";
+    c.fillRect(20, 48, W - 40, 2);
+    c.fillRect(20, 74, W - 40, 2);
+    c.fillRect(20, 48, 2, 28);
+    c.fillRect(W - 22, 48, 2, 28);
+
+    // Magnetic tape ribbon connecting the two spools
+    const lx = 48, rx = W - 48, cy = 62;
+    const lRad = Math.round(13 - progress * 4);
+    const rRad = Math.round(9 + progress * 4);
+    c.fillStyle = "#4d2c36";
+    c.fillRect(lx, cy + lRad - 2, rx - lx, 2);
+
+    const drawSpool = (cx, rad) => {
+      // Tape mass ring (pixel circle)
+      c.fillStyle = "#3d222c";
+      for (let dy = -rad; dy <= rad; dy += 2) {
+        const hw = Math.floor(Math.sqrt(Math.max(0, rad * rad - dy * dy)) / 2) * 2;
+        c.fillRect(cx - hw, cy + dy, hw * 2, 2);
+      }
+      c.fillStyle = "#5c3442";
+      for (let dy = -rad + 2; dy <= rad - 2; dy += 4) {
+        const hw = Math.max(0, Math.floor(Math.sqrt(Math.max(0, (rad - 2) ** 2 - dy * dy)) / 2) * 2);
+        c.fillRect(cx - hw, cy + dy, hw * 2, 1);
+      }
+      // White pixel hub
+      c.fillStyle = "#e8e2f2";
+      c.fillRect(cx - 7, cy - 5, 14, 10);
+      c.fillRect(cx - 5, cy - 7, 10, 14);
+      // Rotating 6 teeth around hub
+      c.fillStyle = "#18132a";
+      for (let t = 0; t < 6; t++) {
+        const a = spinAngle + (t * Math.PI) / 3;
+        const tx = Math.round(cx + Math.cos(a) * 5) - 1;
+        const ty = Math.round(cy + Math.sin(a) * 5) - 1;
+        c.fillRect(tx, ty, 2, 2);
+      }
+      c.fillStyle = "#080510";
+      c.fillRect(cx - 3, cy - 3, 6, 6);
+    };
+    drawSpool(lx, lRad);
+    drawSpool(rx, rRad);
+
+    // Center window measurement ticks + diagonal glass shine
+    c.fillStyle = "#f5efe0";
+    for (let x = 68; x <= 92; x += 6) c.fillRect(x, 60, 1, x % 12 === 0 ? 5 : 3);
+    c.fillStyle = "rgba(255,255,255,0.14)";
+    for (let k = 0; k < 14; k++) {
+      c.fillRect(28 + k * 2, 50 + k, 3, 1);
+      c.fillRect(W - 44 + k, 50 + k, 2, 1);
+    }
+
+    // Bottom trapezoidal capstan bridge
+    c.fillStyle = "#171229";
+    c.fillRect(30, 82, W - 60, 16);
+    c.fillRect(34, 79, W - 68, 3);
+    c.fillStyle = "#3b3259";
+    c.fillRect(34, 79, W - 68, 2);
+    // 2 alignment holes + 2 guide pins
+    c.fillStyle = "#06040d";
+    c.fillRect(44, 87, 8, 8);
+    c.fillRect(W - 52, 87, 8, 8);
+    c.fillRect(68, 89, 5, 5);
+    c.fillRect(W - 73, 89, 5, 5);
+    c.fillStyle = "#625885";
+    c.fillRect(46, 87, 4, 2);
+    c.fillRect(W - 50, 87, 4, 2);
+
+    // 4 corner screws with pixel cross-slots
+    for (const [sx, sy] of [[8, 8], [W - 14, 8], [8, H - 14], [W - 14, H - 14]]) {
+      c.fillStyle = "#7a7396"; c.fillRect(sx, sy, 6, 6);
+      c.fillStyle = "#120e1f"; c.fillRect(sx + 2, sy + 1, 2, 4); c.fillRect(sx + 1, sy + 2, 4, 2);
+      c.fillStyle = "#b8b2d4"; c.fillRect(sx, sy, 2, 2);
+    }
+
+    // Corner mini pixel EQ bars + blinking PLAY LED
+    const ledOn = Math.floor(clock * 2.5) % 2 === 0;
+    c.fillStyle = ledOn ? colC : "#2b5247";
+    c.fillRect(14, 86, 4, 4);
+    c.fillStyle = ledOn ? "#ffffff" : colC;
+    c.fillRect(15, 87, 1, 1);
+    for (let b = 0; b < 3; b++) {
+      const h = 2 + Math.floor(Math.abs(Math.sin(clock * 5 + b * 1.4 + beat * 2)) * 8);
+      c.fillStyle = colors[(b + 1) % colors.length];
+      c.fillRect(W - 26 + b * 4, 94 - h, 3, h);
+    }
+  };
+
+  paintCas();
+
+  // Sticker meta bar + lyric box positioned cleanly over the upper label
+  const sticker = S.el("div", "kv-m-cas-label", front);
+  const meta = S.el("div", "kv-m-cas-meta", sticker);
+  S.el("span", "", meta, T.sideA);
+  S.el("span", "", meta, T.pixelTape);
+  const txtBox = S.el("div", "kv-m-cas-txt-box", sticker);
+  const txtEl = S.el("div", "kv-m-cas-txt", txtBox);
+
+  // Floating 3D extruded active word pop badge sitting below the tape window
+  const pop = S.el("div", "kv-m-cas-pop", rig);
+  pop.style.transform = `translate3d(-50%, 0, ${px(S, 0.85)})`;
+
+  S.canvas((ctx, dt, w, h) => {
+    clock += dt;
+    spinAngle += dt * (2.6 + beat * 2.2);
+    beat = Math.max(0, beat - dt * 2.8);
+    ctx.imageSmoothingEnabled = false;
+
+    // Retro pixel horizon grid
+    const horizon = h * 0.64;
+    ctx.fillStyle = colors[0] || "#ff4d6d";
+    ctx.globalAlpha = 0.16;
+    for (let r = 0; r < 6; r++) {
+      const y = Math.floor(horizon + Math.pow((r + (clock * 0.7) % 1) / 6, 1.8) * (h - horizon));
+      ctx.fillRect(0, y, w, 2);
+    }
+    ctx.globalAlpha = 0.11;
+    for (let k = -6; k <= 6; k++) {
+      const bx = w / 2 + k * (w * 0.12);
+      ctx.strokeStyle = colors[2] || "#2ee6a6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + k * (w * 0.025), horizon);
+      ctx.lineTo(bx, h);
+      ctx.stroke();
+    }
+
+    // Twinkling pixel stars
+    for (const s of stars) {
+      ctx.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(clock * 2.4 + s.ph));
+      ctx.fillStyle = s.c;
+      const sx = Math.floor(s.x * w), sy = Math.floor(s.y * h);
+      ctx.fillRect(sx, sy, s.s, s.s);
+    }
+    ctx.globalAlpha = 1;
+    paintCas();
+  });
+
+  return {
+    step(i) {
+      const w = S.words[i], line = S.lines[w.line], f = S.face(w.line);
+      const localIdx = i - w.first;
+      progress = S.words.length > 1 ? i / (S.words.length - 1) : 0.5;
+      beat = 1;
+
+      if (w.line !== curLine) {
+        curLine = w.line;
+        txtEl.replaceChildren();
+        txtEl.style.cssText = type(f);
+        const [bw, bh] = room(S, txtBox);
+        const sz = fillBox(S, line.words.map((x) => ({ text: x.text, f })), bw * 0.94, bh * 0.88, isTall ? 0.62 : 0.78, 1.24, 0.22, 0.18);
+        txtEl.style.fontSize = px(S, sz);
+        lineEs = line.words.map((lw) => S.el("span", "kv-m-cas-w", txtEl, say(f, lw.text)));
+        shrinkToFit(S, txtBox, txtEl, sz);
+      }
+
+      lineEs.forEach((el, j) => {
+        const cur = j === localIdx;
+        el.style.opacity = j <= localIdx ? "1" : "0.28";
+        el.style.background = cur ? S.tone(w.line + j) : "transparent";
+        el.style.color = cur ? "var(--ton)" : "#14101d";
+      });
+
+      const col = S.tone(i);
+      const pSz = fit(S, f, w.text, isTall ? 1.05 : 1.12, cw * 0.8);
+      pop.textContent = say(f, w.text);
+      pop.style.cssText = `transform:translate3d(-50%, 0, ${px(S, 0.85)});${type(f)}font-size:${px(S, pSz)};background:${col};color:var(--ton);box-shadow:${px(S, 0.12)} ${px(S, 0.12)} 0 #090612, 0 0 ${px(S, 0.4)} color-mix(in srgb,${col} 55%,transparent)`;
+      if (!S.jump) {
+        S.anim(pop, [
+          { transform: `translate3d(-50%, ${px(S, 0.28)}, ${px(S, 0.45)}) scale(.82)` },
+          { transform: `translate3d(-50%, 0, ${px(S, 0.85)}) scale(1.06)`, offset: 0.65 },
+          { transform: `translate3d(-50%, 0, ${px(S, 0.85)}) scale(1)` },
+        ], { duration: quick(w, 340), easing: BACK });
+      }
+
+      const ry = (localIdx % 2 ? 1 : -1) * (isTall ? 9 : 13) + Math.sin(w.line * 1.1) * 4;
+      const rx = 10 + (w.line % 2) * 3;
+      move(S, rig, `rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${((localIdx % 2 ? 1 : -1) * 1.5).toFixed(1)}deg)`, quick(w, 520), OUT);
+    },
+  };
+};
+
+const vinylFly = (S) => {
+  const isTall = tall(S);
+  const colors = paletteHex(S);
+  const discSize = isTall ? Math.min(S.vw * 0.9, 8.2) : Math.min(S.vh * 0.84, 8.6);
+  const uid = Math.random().toString(36).slice(2, 8);
+  const rings = [];
+  const sparks = [];
+
+  const world = space(S, S.root, 14);
+  const stage = S.el("div", "kv-m-vfly-stage", world);
+  stage.style.cssText = `width:${px(S, discSize)};height:${px(S, discSize)};transform:translate(-50%,-50%) rotateX(12deg)`;
+
+  const disc = S.el("div", "kv-m-vfly-disc", stage);
+  disc.style.boxShadow = `0 0 0 ${px(S, 0.08)} color-mix(in srgb, ${colors[0]} 65%, transparent), 0 ${px(S, 0.45)} ${px(S, 1.5)} rgba(0,0,0,.78), 0 0 ${px(S, 1.1)} color-mix(in srgb, ${colors[1]} 32%, transparent)`;
+  S.el("div", "kv-m-vfly-strobe", disc);
+
+  // Curved label engraving along the outer vinyl groove
+  const svgWrap = S.el("div", "kv-m-vfly-svg", disc);
+  const grooveLabel = `${[S.song?.artist, S.song?.title].filter(Boolean).join("  ·  ") || "VINYL"}  ·  ${T.vinylRpm}  ·  `;
+  svgWrap.innerHTML = `<svg viewBox="0 0 200 200"><defs><path id="kv-vg-${uid}" d="M 100,100 m -84,0 a 84,84 0 1,1 168,0 a 84,84 0 1,1 -168,0"/></defs><text fill="rgba(255,255,255,0.42)" font-size="7.4" font-weight="700" letter-spacing="2.4"><textPath href="#kv-vg-${uid}">${escXml(grooveLabel.repeat(2))}</textPath></text></svg>`;
+
+  const label = S.el("div", "kv-m-vfly-label", disc);
+  label.style.background = S.song?.cover ? `center/cover url("${S.song.cover}")` : `radial-gradient(circle, ${colors[1]}, ${colors[0]} 68%)`;
+  S.el("i", "kv-m-vfly-hole", label);
+
+  const arm = S.el("div", "kv-m-vfly-arm", stage);
+  S.el("b", "kv-m-vfly-pivot", arm);
+  S.el("i", "kv-m-vfly-rod", arm);
+  const head = S.el("em", "kv-m-vfly-head", arm);
+  head.style.background = colors[0];
+
+  const layer = S.el("div", "kv-m-vfly-layer", S.root);
+  let curLine = -1, box = null, es = [];
+
+  S.canvas((ctx, dt, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    const baseR = (discSize * S.u) * 0.42;
+    for (let k = rings.length - 1; k >= 0; k--) {
+      const r = rings[k];
+      r.life += dt;
+      if (r.life >= r.max) { rings.splice(k, 1); continue; }
+      const p = r.life / r.max;
+      ctx.globalAlpha = (1 - p) * 0.65;
+      ctx.strokeStyle = r.col;
+      ctx.lineWidth = Math.max(2, (1 - p) * S.u * 0.1);
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR * (0.35 + p * 0.95), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let k = sparks.length - 1; k >= 0; k--) {
+      const sp = sparks[k];
+      sp.life += dt;
+      if (sp.life >= sp.max) { sparks.splice(k, 1); continue; }
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      ctx.globalAlpha = 1 - sp.life / sp.max;
+      ctx.fillStyle = sp.col;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  });
+
+  return {
+    step(i) {
+      const w = S.words[i], line = S.lines[w.line], f = S.face(w.line);
+      const localIdx = i - w.first;
+      const pct = line.words.length < 2 ? 0.5 : localIdx / (line.words.length - 1);
+      arm.style.transform = `rotate(${(18 + pct * 14).toFixed(1)}deg)`;
+
+      const col = S.tone(i);
+      rings.push({ life: 0, max: 0.72, col });
+      for (let s = 0; s < 6; s++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (0.14 + Math.random() * 0.25) * Math.min(S.W, S.H);
+        sparks.push({ x: S.W / 2, y: S.H / 2, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, s: Math.max(2, 0.045 * S.u), life: 0, max: 0.5, col: colors[(i + s) % colors.length] });
+      }
+
+      if (w.line !== curLine) {
+        if (box) {
+          const old = box;
+          S.leave(old, [
+            { opacity: 1, transform: "translate(-50%,-50%) rotate(0deg) scale(1)" },
+            { opacity: 0, transform: "translate(-50%,-50%) rotate(-18deg) scale(.72)" },
+          ], 260);
+        }
+        curLine = w.line;
+        box = S.el("div", "kv-m-vfly-words", layer);
+        box.style.cssText = `width:${px(S, Math.min(S.vw * 0.88, discSize * 1.15))};max-height:${px(S, discSize * 0.82)};${type(f)}`;
+        const sz = fillBox(S, line.words.map((x) => ({ text: x.text, f })), Math.min(S.vw * 0.84, discSize * 1.05), discSize * 0.68, isTall ? 1.55 : 1.9, 1.32, 0.26, 0.22);
+        box.style.fontSize = px(S, sz);
+        es = line.words.map((lw) => {
+          const e = S.el("span", "kv-m-vfly-w", box, say(f, lw.text));
+          e.style.opacity = "0";
+          return e;
+        });
+        shrinkToFit(S, layer, box, sz);
+      }
+
+      es.forEach((el, j) => {
+        const cur = j === localIdx, past = j < localIdx;
+        if (j > localIdx) {
+          el.style.opacity = "0";
+          el.style.background = "transparent";
+          return;
+        }
+        el.style.opacity = "1";
+        el.style.color = cur ? "var(--ton)" : "#fffaf0";
+        el.style.background = cur ? S.tone(w.line + j) : "transparent";
+        el.style.boxShadow = cur ? `0 0 ${px(S, 0.45)} color-mix(in srgb,${S.tone(w.line + j)} 70%,transparent)` : "none";
+        el.style.textShadow = cur ? "none" : "0 3px 16px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.9)";
+        if (cur && !S.jump) {
+          const dir = (j % 2 === 0 ? -1 : 1);
+          const dy = (j % 3 === 0 ? -1.4 : 0.9);
+          S.anim(el, [
+            { transform: `translate3d(${dir * 4.2}em, ${dy}em, 0) rotate(${dir * 16}deg) scale(1.42)`, opacity: 0, filter: `blur(${px(S, 0.14)})` },
+            { transform: `translate3d(${-dir * 0.14}em, 0, 0) rotate(${-dir * 2}deg) scale(1.06)`, opacity: 1, filter: "blur(0)", offset: 0.72 },
+            { transform: "translate3d(0,0,0) rotate(0deg) scale(1)", opacity: 1, filter: "blur(0)" },
+          ], { duration: quick(w, 410), easing: BACK });
+        } else if (past && el.style.transform !== "") {
+          el.style.transform = "";
+        }
+      });
+    },
+  };
+};
+
+const emailInbox = (S) => {
+  const isTall = tall(S);
+  const colors = paletteHex(S);
+  const maxRows = isTall ? 2 : 4;
+  const winW = isTall ? Math.min(S.vw * 0.92, 8.6) : Math.min(S.vw * 0.9, 13.8);
+  const winH = isTall ? Math.min(S.vh * 0.8, 12.6) : Math.min(S.vh * 0.82, 7.8);
+
+  const win = S.el("div", `kv-m-mail ${isTall ? "tall" : "wide"}`, S.root);
+  win.style.cssText = `width:${px(S, winW)};height:${px(S, winH)}`;
+
+  // Title bar
+  const bar = S.el("div", "kv-m-mail-bar", win);
+  const dots = S.el("div", "kv-m-mail-dots", bar);
+  ["#ff5f56", "#ffbd2e", "#27c93f"].forEach((bg) => { S.el("i", "", dots).style.background = bg; });
+  const titleWrap = S.el("div", "kv-m-mail-title", bar);
+  const icon = S.el("span", "kv-m-mail-ico", titleWrap);
+  icon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>`;
+  S.el("b", "", titleWrap, T.inbox);
+  const rightBar = S.el("div", "kv-m-mail-right", bar);
+  const toast = S.el("span", "kv-m-mail-toast", rightBar, `✉ ${T.newMail}`);
+  const badge = S.el("span", "kv-m-mail-badge", rightBar, "1");
+
+  const body = S.el("div", "kv-m-mail-body", win);
+  const list = S.el("div", "kv-m-mail-list", body);
+  const pane = S.el("div", "kv-m-mail-pane", body);
+  const head = S.el("div", "kv-m-mail-head", pane);
+  const headMeta = S.el("div", "kv-m-mail-hmeta", head);
+  const fromEl = S.el("div", "kv-m-mail-from", headMeta);
+  const subjEl = S.el("div", "kv-m-mail-subj", headMeta);
+  const tagEl = S.el("span", "kv-m-mail-tag", head, "#01");
+  const msgArea = S.el("div", "kv-m-mail-msg-area", pane);
+  const msgEl = S.el("div", "kv-m-mail-msg", msgArea);
+
+  const artist = S.song?.artist || "Live Mail";
+  const songTitle = S.song?.title || "Lyrics";
+  const initial = (artist.trim()[0] || "♪").toUpperCase();
+
+  let curLine = -1, wordEs = [];
+
+  const launchFlyer = (text, col) => {
+    const fl = S.el("div", "kv-m-mail-flyer", S.root);
+    fl.style.borderColor = col;
+    fl.style.boxShadow = `0 ${px(S, 0.25)} ${px(S, 0.8)} rgba(0,0,0,.55), 0 0 ${px(S, 0.45)} color-mix(in srgb,${col} 55%,transparent)`;
+    const env = S.el("div", "kv-m-mail-env", fl);
+    env.style.background = col;
+    env.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>`;
+    const info = S.el("div", "kv-m-mail-fltxt", fl);
+    S.el("b", "", info, T.newMail);
+    S.el("span", "", info, text);
+    S.leave(fl, [
+      { transform: "translate(72%, -125%) rotate(-20deg) scale(.62)", opacity: 0.95 },
+      { transform: "translate(-18%, -14%) rotate(4deg) scale(1.04)", opacity: 1, offset: 0.68 },
+      { transform: "translate(-32%, -18%) rotate(0deg) scale(.86)", opacity: 0 },
+    ], 560);
+  };
+
+  return {
+    step(i) {
+      const w = S.words[i], line = S.lines[w.line], f = S.face(w.line);
+      const localIdx = i - w.first;
+      const col = S.tone(w.line);
+
+      if (w.line !== curLine) {
+        curLine = w.line;
+        const count = w.line + 1;
+        badge.textContent = String(count);
+        badge.style.background = col;
+        tagEl.textContent = `#${String(count).padStart(2, "0")}`;
+        tagEl.style.background = `color-mix(in srgb, ${col} 22%, transparent)`;
+        tagEl.style.color = col;
+        tagEl.style.borderColor = col;
+
+        fromEl.textContent = `${T.from}: ${artist}  ·  ${T.toYou}`;
+        subjEl.textContent = `${T.subj}: ${songTitle}`;
+
+        // Rebuild visible inbox stack newest first
+        list.replaceChildren();
+        const start = Math.max(0, w.line - maxRows + 1);
+        for (let li = w.line; li >= start; li--) {
+          const item = S.lines[li];
+          const isNew = li === w.line;
+          const rCol = S.tone(li);
+          const row = S.el("div", `kv-m-mail-row ${isNew ? "now" : ""}`, list);
+          if (isNew) row.style.borderLeftColor = rCol;
+          const av = S.el("div", "kv-m-mail-av", row, initial);
+          av.style.background = rCol;
+          const meta = S.el("div", "kv-m-mail-rmeta", row);
+          const top = S.el("div", "kv-m-mail-rtop", meta);
+          S.el("b", "", top, artist);
+          S.el("small", "", top, fmtTime(item.t));
+          const preview = (item.text || item.words?.map((x) => x.text).join(" ") || "").trim();
+          S.el("div", "kv-m-mail-rsubj", meta, preview);
+          if (isNew) {
+            const dot = S.el("i", "kv-m-mail-dot", row);
+            dot.style.background = rCol;
+            if (!S.jump) {
+              S.anim(row, [
+                { transform: "translateX(-1.4em) scale(.94)", opacity: 0.2 },
+                { transform: "none", opacity: 1 },
+              ], { duration: 360, easing: BACK });
+            }
+          }
+        }
+
+        // Reading pane lyric text
+        msgEl.replaceChildren();
+        msgEl.style.cssText = type(f);
+        const [pw, ph] = room(S, msgArea);
+        const sz = fillBox(S, line.words.map((x) => ({ text: x.text, f })), pw * 0.94, ph * 0.86, isTall ? 1.45 : 1.7, 1.38, 0.24, 0.24);
+        msgEl.style.fontSize = px(S, sz);
+        wordEs = line.words.map((lw) => S.el("span", "kv-m-mail-w", msgEl, say(f, lw.text)));
+        shrinkToFit(S, msgArea, msgEl, sz);
+
+        if (!S.jump) {
+          const preview = (line.text || line.words.map((x) => x.text).join(" ") || "").trim();
+          launchFlyer(preview, col);
+          S.anim(badge, [{ transform: "scale(1.5)" }, { transform: "scale(1)" }], { duration: 320, easing: BACK });
+          S.anim(toast, [{ opacity: 1, transform: "translateY(0)" }, { opacity: 1, offset: 0.72 }, { opacity: 0.38, transform: "translateY(-1px)" }], { duration: 900, easing: OUT });
+        }
+        toast.style.color = col;
+      }
+
+      wordEs.forEach((el, j) => {
+        const cur = j === localIdx;
+        const wc = S.tone(w.line + j);
+        el.style.opacity = j <= localIdx ? "1" : "0.24";
+        el.style.background = cur ? wc : "transparent";
+        el.style.color = cur ? "var(--ton)" : "#f6f4ff";
+        if (cur && !S.jump) {
+          S.anim(el, [
+            { transform: "translateX(.75em) scale(.92)", opacity: 0.35 },
+            { transform: "none", opacity: 1 },
+          ], { duration: quick(w, 290), easing: BACK });
+        }
+      });
+    },
+  };
+};
+
 export const MORE_3D = [
   { id: "3d-tunnel", name: { en: "Tunnel", de: "Tunnel" }, make: tunnel },
   { id: "3d-book", name: { en: "Book", de: "Buch" }, make: book },
   { id: "3d-domino", name: { en: "Domino", de: "Domino" }, make: domino },
+  { id: "3d-cassette", name: { en: "Pixel Tape", de: "Pixel-Kassette" }, make: cassette3d },
 ];
 export const MORE_WORDS = [
   { id: "prism-split", name: { en: "Prism", de: "Prisma" }, make: prismSplit },
@@ -817,9 +1468,11 @@ export const MORE_LINES = [
   { id: "comic-strip", name: { en: "Comic", de: "Comic" }, make: comicStrip },
   { id: "wave-ribbon", name: { en: "Wave", de: "Welle" }, make: waveRibbon },
   { id: "magazine", name: { en: "Magazine", de: "Magazin" }, make: magazine },
+  { id: "vinyl-fly", name: { en: "Vinyl Groove", de: "Schallplatte" }, make: vinylFly },
 ];
 export const MORE_SCENES = [
   { id: "arcade", name: { en: "Arcade", de: "Spielhalle" }, make: arcade },
   { id: "cinema", name: { en: "Cinema", de: "Kino" }, make: cinema },
   { id: "turntable", name: { en: "Record player", de: "Plattenspieler" }, make: turntable },
+  { id: "email-inbox", name: { en: "Inbox", de: "Posteingang" }, make: emailInbox },
 ];
