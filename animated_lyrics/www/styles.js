@@ -1,9 +1,11 @@
 // 31 lyric animations. Every style returns { step(i) } where i is the word being sung.
 // Lengths are in units: the stage is about 16 x 9 units (portrait: 9 wide).
-const OUT = "cubic-bezier(.16,1,.3,1)";
-const BACK = "cubic-bezier(.34,1.56,.64,1)";
-const INOUT = "cubic-bezier(.65,0,.35,1)";
-const rnd = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+import { icon } from "./icons.js";
+
+export const OUT = "cubic-bezier(.16,1,.3,1)";
+export const BACK = "cubic-bezier(.34,1.56,.64,1)";
+export const INOUT = "cubic-bezier(.65,0,.35,1)";
+export const rnd = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
 /* Words that travel between fixed places: slot(d) says where a word sits that is d words away. */
 const slots = (cfg) => (S) => {
@@ -55,7 +57,7 @@ const slots = (cfg) => (S) => {
 };
 
 /* One layer per lyric line: build(S, line, box) returns { say(k, word) }. */
-const byLine = (build) => (S) => {
+export const byLine = (build) => (S) => {
   let id = -1, box, part;
   return {
     step(i) {
@@ -82,11 +84,13 @@ const bulge = (S, e, amt = 0.42) => {
     l.style.transform = `scaleY(${1 + amt * (1 - q * q)}) skewX(${(-q * 9).toFixed(1)}deg)`;
   });
 };
-const px = (S, v) => `${v * S.u}px`;
+/** A single font gets a stand-in, a list stays as it is. */
+export const fonts = (f) => (f.includes(",") ? f : `"${f}", sans-serif`);
+export const px = (S, v) => `${v * S.u}px`;
 
 /* ---------- words in places ---------- */
 
-const ship = slots({
+const stackStyle = slots({
   back: 1, ahead: 1, ms: 430,
   make(w, S) {
     const e = S.word(w, { size: 2.3 });
@@ -102,7 +106,7 @@ const ship = slots({
   state: (e, d, S) => S.anim(e.t, [{ filter: "blur(0px)", transform: "scaleY(1)" }, { filter: `blur(${S.u * 0.1}px)`, transform: "scaleY(1.45)", offset: 0.28 }, { filter: "blur(0px)", transform: "scaleY(1)" }], 380),
 });
 
-const visual = slots({
+const symbolsStyle = slots({
   back: 3, scope: "line", ms: 480,
   make: (w, S) => S.word(w, { size: 2.1, icon: true }),
   slot(d, w, S, cur) {
@@ -113,7 +117,7 @@ const visual = slots({
   exit: () => ({ o: 0, b: 0.1 }),
 });
 
-const scatter = slots({
+const framesStyle = slots({
   back: 3, scope: "line", ms: 560,
   make(w, S) {
     const e = S.word(w, { size: 1.9, max: S.mw * 0.8 });
@@ -131,7 +135,7 @@ const scatter = slots({
   state(e, d) { for (const n of e.t.children) { n.style.transition = "opacity .25s"; n.style.opacity = d ? 0 : 1; } },
 });
 
-const reel = slots({
+const rollerStyle = slots({
   back: 1, ahead: 1, ms: 620, ease: "cubic-bezier(.4,.1,.15,1)",
   make: (w, S) => S.word(w, { size: 2.3, wt: 300 }),
   slot: (d, w) => (d ? { y: d * 1.55, s: 0.27, c: "--c" } : { r: w.i % 2 ? -3 : 3, c: "--a" }),
@@ -139,7 +143,7 @@ const reel = slots({
   exit: () => ({ y: -2.2, s: 0.08, o: 0 }),
 });
 
-const elastic = slots({
+const stickerStyle = slots({
   back: 0, ms: 460, ease: BACK, out: 130, trail: { x: -0.7, y: -1.6, r: -7 },
   make(w, S) {
     const e = S.word(w, { size: 2.1, max: S.mw * 0.78 });
@@ -160,7 +164,7 @@ const elastic = slots({
   },
 });
 
-const recoil = slots({
+const kickStyle = slots({
   back: 0, ms: 420, ease: BACK, out: 170,
   make(w, S) {
     const e = S.word(w, { size: [2.5, 1.8, 3][w.i % 3], wt: 900, icon: true, letters: true });
@@ -178,7 +182,7 @@ const recoil = slots({
   },
 });
 
-const echo = slots({
+const outlinesStyle = slots({
   back: 0, ms: 420, out: 160, trail: { x: -0.5, y: -1.7 },
   make(w, S) {
     const e = S.word(w, { size: 2.2 });
@@ -196,7 +200,7 @@ const echo = slots({
   },
 });
 
-const prism = slots({
+const reliefStyle = slots({
   back: 0, ms: 380, out: 200, trail: { x: -0.4, y: -1.7 },
   make(w, S) {
     const e = S.word(w, { size: 2.1, wt: 900 });
@@ -210,12 +214,12 @@ const prism = slots({
   state: (e, d, S, w) => S.anim(e.t, [{ transform: "none" }, { transform: "translate(-.03em,-.05em) rotate(1.4deg)" }], { duration: 500 + w.dur * 900, easing: "ease-out" }),
 });
 
-const portal = slots({
+const bubblesStyle = slots({
   back: 2, scope: "line", ms: 520,
   make(w, S) {
     const e = S.word(w, { size: 1.55, max: S.mw * 0.62 });
     e.t.className = "kv-t kv-pill";
-    S.el("i", "kv-arrow mdi mdi-arrow-top-right", e.t);
+    e.t.append(icon("arrow-top-right", "kv-arrow"));
     return e;
   },
   slot: (d) => [{ x: 0.25, y: 0.7, c: "--on" }, { x: -0.6, y: -1.05, s: 0.5, o: 0.6, c: "--on" }, { x: 1.7, y: -1.95, s: 0.34, o: 0.36, c: "--on" }][-d],
@@ -224,7 +228,7 @@ const portal = slots({
   state(e, d, S, w, fresh) { if (fresh) S.anim(e.t, [{ borderRadius: ".12em" }, { borderRadius: ".12em", offset: 0.25 }, { borderRadius: "1.2em" }], { duration: 620, easing: "ease-in-out" }); },
 });
 
-const rush = (S) => {
+const speedStyle = (S) => {
   let kick = 1;
   const ps = Array.from({ length: 70 }, () => ({ a: Math.random() * 6.283, d: Math.random(), v: 0.25 + Math.random() }));
   let col = "";
@@ -257,7 +261,7 @@ const rush = (S) => {
   return { step(i) { kick = 1; words.step(i); } };
 };
 
-const fisheye = slots({
+const lensStyle = slots({
   back: 1, ahead: 1, ms: 440,
   make(w, S) {
     const e = S.word(w, { size: 2, letters: true, max: S.mw * 0.68 });
@@ -275,7 +279,7 @@ const fisheye = slots({
   exit: (d, S, w) => (w.i % 3 === 2 ? { sx: 1.7, o: 0, b: 0.4 } : { y: -2, o: 0, b: 0.25 }),
 });
 
-const fisheyeVisual = slots({
+const lensSymbolsStyle = slots({
   back: 2, scope: "line", ms: 520,
   make(w, S) {
     const e = S.word(w, { size: 2.5, letters: true, icon: true });
@@ -288,7 +292,7 @@ const fisheyeVisual = slots({
   state: (e, d, S) => cycle(S, e.t),
 });
 
-const torque = slots({
+const twistStyle = slots({
   back: 2, scope: "line", ms: 620,
   make(w, S) {
     const e = S.word(w, { size: 2, wt: 900 });
@@ -304,7 +308,7 @@ const torque = slots({
   state(e, d, S, w) { e.t.style.textShadow = !d && w.k ? extrude(S, e.size, 9, "var(--c)", -0.9, 0.9) : "none"; },
 });
 
-const iris = (S) => {
+const orbitStyle = (S) => {
   const ring = S.el("div", "kv-w", S.root);
   ring.style.cssText = `width:${px(S, 6.6)};height:${px(S, 4.5)};border:${px(S, 0.05)} solid var(--b);border-radius:50%;opacity:.5`;
   let turn = 0;
@@ -344,7 +348,7 @@ const flow = (S, line, box, { size, wt = 800, up, family, stretch, letters, widt
     const e = S.el("div", "kv-t", cam);
     const text = up ? w.text.toUpperCase() : w.text;
     const sz = S.fs(text, typeof size === "function" ? size(k, w) : size, { wt, family, stretch, max: width });
-    e.style.cssText = `font-size:${px(S, sz)};font-weight:${wt};letter-spacing:-.02em;opacity:0;${family ? `font-family:"${family}";` : ""}${stretch ? `font-stretch:${stretch};` : ""}`;
+    e.style.cssText = `font-size:${px(S, sz)};font-weight:${wt};letter-spacing:-.02em;opacity:0;${family ? `font-family:${fonts(family)};` : ""}${stretch ? `font-stretch:${stretch};` : ""}`;
     if (letters) S.split(e, text);
     else e.textContent = text;
     return e;
@@ -352,7 +356,7 @@ const flow = (S, line, box, { size, wt = 800, up, family, stretch, letters, widt
   return { cam, es };
 };
 
-const followFocus = byLine((S, line, box, id) => {
+const focusStyle = byLine((S, line, box, id) => {
   const { cam, es } = flow(S, line, box, { size: 1.5, width: 8.4 });
   const tilt = id % 2 ? 3 : -3;
   return {
@@ -368,7 +372,7 @@ const followFocus = byLine((S, line, box, id) => {
   };
 });
 
-const stomp = byLine((S, line, box, id) => {
+const stampStyle = byLine((S, line, box, id) => {
   const { cam, es } = flow(S, line, box, { size: (k) => ((k + id) % 2 ? 2.9 : 1.15), wt: 800, letters: true, width: 9.5 });
   es.forEach((e, k) => { e.style.rotate = `${(k + id) % 2 ? (k % 4 < 2 ? -7 : 6) : 1}deg`; });
   return {
@@ -384,7 +388,7 @@ const stomp = byLine((S, line, box, id) => {
   };
 });
 
-const flex = byLine((S, line, box) => {
+const accordionStyle = byLine((S, line, box) => {
   const cam = S.el("div", "kv-cam", box);
   cam.style.cssText = `font-family:"KV Archivo";font-size:${px(S, 1.35)};line-height:1.04;text-align:center;width:max-content;padding:.1em .3em`;
   const per = S.vw < 11 ? 2 : line.words.length > 6 ? 4 : 3;
@@ -410,7 +414,7 @@ const flex = byLine((S, line, box) => {
   };
 });
 
-const hinge = byLine((S, line, box) => {
+const flapsStyle = byLine((S, line, box) => {
   const cam = S.el("div", "kv-cam", box);
   cam.style.cssText = `width:${px(S, 5)};transform-style:preserve-3d`;
   const es = line.words.map((w, k) => {
@@ -436,7 +440,7 @@ const hinge = byLine((S, line, box) => {
   };
 });
 
-const slant = byLine((S, line, box, id) => {
+const slopeStyle = byLine((S, line, box, id) => {
   const cam = S.el("div", "kv-cam", box);
   cam.style.width = px(S, 9);
   let y = 0;
@@ -461,7 +465,7 @@ const slant = byLine((S, line, box, id) => {
   };
 });
 
-const glide = byLine((S, line, box, id) => {
+const rideStyle = byLine((S, line, box, id) => {
   const cut = line.words.length < 2 ? 1 : Math.ceil(line.words.length / 2);
   const parts = [line.words.slice(0, cut), line.words.slice(cut)];
   const tilt = id % 2 ? 4 : -4;
@@ -489,7 +493,7 @@ const glide = byLine((S, line, box, id) => {
 });
 
 const COMMON = /^(the|a|an|and|or|of|to|in|on|at|is|it|i|im|i'm|my|me|we|be|by|for|so|no|under|over|with|der|die|das|den|dem|ein|eine|und|oder|ich|du|er|sie|es|wir|ist|im|am|an|auf|in|zu|mit|von|so|was|wie|dass)$/i;
-const broadside = byLine((S, line, box) => {
+const posterStyle = byLine((S, line, box) => {
   const cam = S.el("div", "kv-cam", box);
   cam.style.cssText = `display:flex;align-items:center;gap:${px(S, 0.55)};padding:${px(S, 0.4)};width:max-content`;
   const last = line.words.length - 1;
@@ -528,7 +532,7 @@ const broadside = byLine((S, line, box) => {
   };
 });
 
-const mosaic = byLine((S, line, box, id) => {
+const tilesStyle = byLine((S, line, box, id) => {
   if (id % 2 === 0) {
     let old;
     return {
@@ -573,7 +577,7 @@ const mosaic = byLine((S, line, box, id) => {
   };
 });
 
-const warp = byLine((S, line, box, id) => {
+const bendStyle = byLine((S, line, box, id) => {
   let old, group = -1, ws = [], e;
   const next = (k) => {
     const g = Math.floor(k / 2);
@@ -623,7 +627,7 @@ const warp = byLine((S, line, box, id) => {
   };
 });
 
-const typeset = byLine((S, line, box, id) => {
+const tickerStyle = byLine((S, line, box, id) => {
   const kind = id % 3;
   let old;
   if (kind === 0) {
@@ -668,7 +672,7 @@ const paperVars = (S) => {
   S.root.style.background = "color-mix(in srgb, var(--b) 12%, #e9e6ee)";
 };
 
-const clippings = (S) => {
+const newspaperStyle = (S) => {
   paperVars(S);
   const rows = [-3.1, -2.35, 1.15, 1.85, 2.65].map((y, n) => {
     const e = S.el("div", "kv-fill", S.root);
@@ -701,7 +705,7 @@ const clippings = (S) => {
   };
 };
 
-const highlighter = (S) => {
+const markerStyle = (S) => {
   paperVars(S);
   let id = -1, page, marks;
   const build = (n) => {
@@ -739,7 +743,7 @@ const highlighter = (S) => {
   };
 };
 
-const silver = (S) => {
+const chromeStyle = (S) => {
   let id = -1, box;
   const bg = S.el("div", "", S.root);
   bg.style.cssText = "position:absolute;inset:0;transition:background .12s";
@@ -777,7 +781,7 @@ const typing = (S, e, text, ms) => {
   tick();
 };
 
-const script = (S) => {
+const codeStyle = (S) => {
   const list = S.el("div", "kv-cam", S.root);
   let id = -1, rows = [], cur;
   const place = () => {
@@ -822,7 +826,7 @@ const script = (S) => {
   };
 };
 
-const storyboard = byLine((S, line, box, id) => {
+const searchBoxStyle = byLine((S, line, box, id) => {
   const kind = id % 3;
   if (kind === 0) {
     const f = S.el("div", "kv-w", box);
@@ -831,7 +835,8 @@ const storyboard = byLine((S, line, box, id) => {
     field.style.minWidth = "11em";
     const t = S.el("span", "", field);
     S.el("i", "kv-caret", field);
-    const go = S.el("i", "mdi mdi-arrow-up", field);
+    const go = icon("arrow-up");
+    field.append(go);
     go.style.cssText = "margin-left:auto;font-style:normal;width:1.35em;height:1.35em;border-radius:50%;background:var(--b);color:var(--on);display:grid;place-items:center;font-size:.85em";
     S.enter(f, { y: 0.8, s: 0.9, o: 0 }, { r: -1 }, 420);
     return { say: (k, w) => typing(S, t, (k ? " " : "") + w.text, w.dur * 700) };
@@ -872,7 +877,7 @@ const storyboard = byLine((S, line, box, id) => {
   };
 });
 
-const cutscene = byLine((S, line, box, id) => {
+const titleCardsStyle = byLine((S, line, box, id) => {
   const kind = id % 4;
   const cw = Math.min(S.vw * 0.9, 11.5), ch = Math.min(S.vh * 0.74, cw * 0.62);
   const wrap = S.el("div", "kv-w", box);
@@ -909,7 +914,8 @@ const cutscene = byLine((S, line, box, id) => {
     const roads = Array.from({ length: 9 }, (_, k) => `<path d="M${k * 13 - 4} 0 L${k * 13 + 6 * rnd(id + k)} 100 M0 ${k * 13 + 3} L100 ${k * 13 - 5 * rnd(id * 3 + k)}"/>`).join("");
     card.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><g stroke="var(--c)" stroke-opacity=".28" stroke-width=".5" fill="none">${roads}</g><path class="r" d="M${pts.map((p) => p.join(" ")).join(" L")}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" fill="none" stroke="var(--b)" stroke-width="1.6" stroke-linejoin="round"/></svg>`);
     const route = card.querySelector(".r");
-    const pin = S.el("i", "mdi mdi-map-marker", card);
+    const pin = icon("map-marker");
+    card.append(pin);
     pin.style.cssText = `position:absolute;left:${last[0]}%;top:${last[1]}%;transform:translate(-50%,-92%);font-size:${px(S, 1.1)};color:var(--a);opacity:0`;
     const t = label(`left:${px(S, 0.45)};bottom:${px(S, 0.35)};text-shadow:0 0 .3em #0e0f15,0 0 .2em #0e0f15`, 1);
     let len = 0;
@@ -959,7 +965,7 @@ const cutscene = byLine((S, line, box, id) => {
   };
 });
 
-const constellation = (S) => {
+const starrySkyStyle = (S) => {
   let col = "", kick = 0;
   const stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random(), p: Math.random() * 6 }));
   S.canvas((c, dt, w, h) => {
@@ -1014,35 +1020,35 @@ const constellation = (S) => {
 };
 
 export const STYLES = [
-  { id: "ship", name: "Ship", make: ship },
-  { id: "visual", name: "Visual", make: visual },
-  { id: "scatter", name: "Scatter", make: scatter },
-  { id: "reel", name: "Reel", make: reel },
-  { id: "mosaic", name: "Mosaic", make: mosaic },
-  { id: "slant", name: "Slant", make: slant },
-  { id: "elastic", name: "Elastic", make: elastic },
-  { id: "stomp", name: "Stomp", make: stomp },
-  { id: "warp", name: "Warp", make: warp },
-  { id: "recoil", name: "Recoil", make: recoil },
-  { id: "flex", name: "Flex", make: flex },
-  { id: "fisheye", name: "Fisheye", make: fisheye },
-  { id: "fisheye-visual", name: "Fisheye Visual", make: fisheyeVisual },
-  { id: "glide", name: "Glide", make: glide },
-  { id: "iris", name: "Iris", make: iris },
-  { id: "follow-focus", name: "Follow Focus", make: followFocus },
-  { id: "constellation", name: "Constellation", make: constellation },
-  { id: "echo", name: "Echo", make: echo },
-  { id: "prism", name: "Prism", make: prism },
-  { id: "hinge", name: "Hinge", make: hinge },
-  { id: "torque", name: "Torque", make: torque },
-  { id: "rush", name: "Rush", make: rush },
-  { id: "broadside", name: "Broadside", make: broadside },
-  { id: "typeset", name: "Typeset", make: typeset },
-  { id: "clippings", name: "Clippings", make: clippings },
-  { id: "silver-type", name: "Silver Type", make: silver },
-  { id: "highlighter", name: "Highlighter", make: highlighter },
-  { id: "portal", name: "Portal", make: portal },
-  { id: "storyboard", name: "Storyboard", make: storyboard },
-  { id: "script", name: "Script", make: script },
-  { id: "cutscene", name: "Cutscene", make: cutscene },
+  { id: "stack", name: { en: "Stack", de: "Stapel" }, make: stackStyle },
+  { id: "symbols", name: { en: "Symbols", de: "Symbole" }, make: symbolsStyle },
+  { id: "frames", name: { en: "Frames", de: "Rahmen" }, make: framesStyle },
+  { id: "roller", name: { en: "Roller", de: "Rolle" }, make: rollerStyle },
+  { id: "tiles", name: { en: "Tiles", de: "Kacheln" }, make: tilesStyle },
+  { id: "slope", name: { en: "Slope", de: "Schräg" }, make: slopeStyle },
+  { id: "sticker", name: { en: "Sticker", de: "Aufkleber" }, make: stickerStyle },
+  { id: "stamp", name: { en: "Stamp", de: "Stempel" }, make: stampStyle },
+  { id: "bend", name: { en: "Bend", de: "Biegung" }, make: bendStyle },
+  { id: "kick", name: { en: "Kick", de: "Rückstoß" }, make: kickStyle },
+  { id: "accordion", name: { en: "Accordion", de: "Akkordeon" }, make: accordionStyle },
+  { id: "lens", name: { en: "Lens", de: "Linse" }, make: lensStyle },
+  { id: "lens-symbols", name: { en: "Lens with symbols", de: "Linse mit Symbolen" }, make: lensSymbolsStyle },
+  { id: "ride", name: { en: "Ride", de: "Kamerafahrt" }, make: rideStyle },
+  { id: "orbit", name: { en: "Orbit", de: "Umlauf" }, make: orbitStyle },
+  { id: "focus", name: { en: "Focus", de: "Fokus" }, make: focusStyle },
+  { id: "starry-sky", name: { en: "Starry sky", de: "Sternenhimmel" }, make: starrySkyStyle },
+  { id: "outlines", name: { en: "Outlines", de: "Umrisse" }, make: outlinesStyle },
+  { id: "relief", name: { en: "Relief", de: "Relief" }, make: reliefStyle },
+  { id: "flaps", name: { en: "Flaps", de: "Klappen" }, make: flapsStyle },
+  { id: "twist", name: { en: "Twist", de: "Drehung" }, make: twistStyle },
+  { id: "speed", name: { en: "Speed", de: "Tempo" }, make: speedStyle },
+  { id: "poster", name: { en: "Poster", de: "Plakat" }, make: posterStyle },
+  { id: "ticker", name: { en: "Ticker", de: "Laufschrift" }, make: tickerStyle },
+  { id: "newspaper", name: { en: "Newspaper", de: "Zeitung" }, make: newspaperStyle },
+  { id: "chrome", name: { en: "Chrome", de: "Chrom" }, make: chromeStyle },
+  { id: "marker", name: { en: "Marker", de: "Textmarker" }, make: markerStyle },
+  { id: "bubbles", name: { en: "Bubbles", de: "Sprechblasen" }, make: bubblesStyle },
+  { id: "search-box", name: { en: "Search box", de: "Suchfeld" }, make: searchBoxStyle },
+  { id: "code", name: { en: "Code", de: "Code" }, make: codeStyle },
+  { id: "title-cards", name: { en: "Title cards", de: "Titelkarten" }, make: titleCardsStyle },
 ];

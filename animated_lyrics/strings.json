@@ -1,0 +1,9 @@
+{
+  "manifest": {
+    "name": "Animated Lyrics",
+    "description": "Shows the lyrics of the playing song full screen, animated word by word in 44 styles. Needs a lyrics source with timestamps, such as LRCLIB."
+  },
+  "page": {
+    "label": "Animated Lyrics"
+  }
+}

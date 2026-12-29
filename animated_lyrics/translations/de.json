@@ -1,0 +1,9 @@
+{
+  "manifest": {
+    "name": "Animierte Lyrics",
+    "description": "Zeigt die Lyrics des laufenden Songs im Vollbild, Wort für Wort animiert in 44 Stilen. Braucht eine Lyrics-Quelle mit Zeitangaben, zum Beispiel LRCLIB."
+  },
+  "page": {
+    "label": "Animierte Lyrics"
+  }
+}

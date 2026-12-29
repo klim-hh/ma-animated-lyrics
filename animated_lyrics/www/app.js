@@ -1,61 +1,48 @@
-// Animated lyrics for Music Assistant.
-// Song, position and synced lyrics come from the running Music Assistant frontend.
-import { STYLES } from "./verse-styles.js?v=1";
+// Animated lyrics: keeps time, draws the page around the styles and holds the settings.
+// Where the song comes from is up to the player it is given, see main.js.
+import { icon } from "./icons.js";
+import { fonts, STYLES as PLAIN } from "./styles.js";
+import { DEEP } from "./styles-3d.js";
+import { PC } from "./styles-pc.js";
+import { LANG, T } from "./texts.js";
 
 const OUT = "cubic-bezier(.16,1,.3,1)";
 const LEAD = 0.12; // animations start a touch early so they land on the word
-const KEY = "kleim-verse";
-const prefs = { style: "auto", color: "cover", offset: 0, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
-const save = () => localStorage.setItem(KEY, JSON.stringify(prefs));
+export const prefs = { style: "auto", color: "cover", font: "mix", offset: 0 };
 
-/* ---------- Music Assistant ---------- */
+const name = (x) => x.name[LANG] ?? x.name;
 
-let api, store, clock;
-async function connect() {
-  if (api) return;
-  const url = [...document.querySelectorAll("link[rel=modulepreload],script[type=module]")]
-    .map((n) => n.href || n.src)
-    .find((u) => /\/assets\/api-[^/]+\.js/.test(u));
-  if (!url) throw new Error("Music-Assistant-Schnittstelle nicht gefunden");
-  // Export names are minified, so pick the objects by what they can do.
-  const all = Object.values(await import(url));
-  const obj = all.filter((v) => v && typeof v === "object");
-  store = obj.find((v) => "activePlayerId" in v && "curQueueItem" in v);
-  const found = obj.find((v) => "queueElapsedTime" in v && typeof v.sendCommand === "function");
-  if (!store || !found) throw new Error("Music-Assistant-Schnittstelle hat sich geändert");
-  clock = all.find((v) => typeof v === "function" && !v.length && /serverSeconds/.test(v) && /Date\.now/.test(v)) || (() => Date.now() / 1000);
-  api = found;
-}
+// which of the plain styles show single words and which whole lines; the others are scenes
+const WORDS = ["stack", "symbols", "frames", "roller", "sticker", "kick", "outlines", "relief", "bubbles", "speed", "lens", "lens-symbols", "twist", "orbit"];
+const LINES = ["focus", "stamp", "accordion", "flaps", "slope", "ride", "poster", "tiles", "bend", "ticker"];
+const GROUPS = [
+  { id: "3d", name: "3D", styles: DEEP.map((s) => ({ ...s, deep: true })) },
+  { id: "words", name: { en: "Single words", de: "Einzelne Wörter" }, styles: PLAIN.filter((s) => WORDS.includes(s.id)) },
+  { id: "lines", name: { en: "Whole lines", de: "Ganze Zeilen" }, styles: PLAIN.filter((s) => LINES.includes(s.id)) },
+  { id: "scenes", name: { en: "Scenes", de: "Szenen" }, styles: [...PC, ...PLAIN.filter((s) => !WORDS.includes(s.id) && !LINES.includes(s.id))] },
+];
+const STYLES = GROUPS.flatMap((g) => g.styles);
+// "auto" mixes all styles, "auto-<group>" only those of one group
+const isAuto = () => prefs.style === "auto" || prefs.style.startsWith("auto-");
+const groupOf = (id) => GROUPS.find((g) => id === `auto-${g.id}` || g.styles.some((s) => s.id === id));
 
-function player() {
-  const q = store.activePlayerQueue;
-  const item = store.curQueueItem;
-  if (!q || !item) return null;
-  const et = api.queueElapsedTime[q.queue_id] || q;
-  const playing = q.state === "playing" && !q.extra_attributes?.announcement_in_progress;
-  const pos = (et.elapsed_time || 0) + (playing ? Math.max(0, clock() - et.elapsed_time_last_updated) : 0);
-  return { item, playing, pos };
-}
-
-function songOf(item) {
-  const m = item.media_item;
-  const img = item.image || m?.metadata?.images?.[0] || m?.album?.image;
-  return {
-    id: item.queue_item_id + (m?.uri || ""),
-    track: m?.media_type === "track" ? m : null,
-    title: m?.name || item.name || "",
-    artist: (m?.artists || []).map((a) => a.name).join(", "),
-    duration: item.duration || m?.duration || 0,
-    imageId: img?.proxy_id,
-    cover: img?.proxy_id ? `${api.baseUrl || ""}/imageproxy/${img.proxy_id}?size=512&fmt=jpeg` : img?.remotely_accessible ? img.path : "",
-  };
-}
+// "mix": the 3D styles take another one for every line, the others keep their own
+const FACES = [
+  { id: "round", name: { en: "Round", de: "Rund" }, family: '"KV Outfit", sans-serif', wt: 800 },
+  { id: "poster", name: { en: "Poster", de: "Plakat" }, family: '"KV Archivo", sans-serif', wt: 900, stretch: "extra-condensed", up: true, k: 1.25, ls: "0" },
+  { id: "retro", name: "Retro", family: '"Cooper Black", "Bookman Old Style", "URW Bookman", Rockwell, Georgia, serif', wt: 700 },
+  { id: "wide", name: { en: "Wide", de: "Breit" }, family: '"KV Archivo", sans-serif', wt: 900, stretch: "expanded", k: 0.92 },
+  { id: "handwriting", name: { en: "Handwriting", de: "Schreibschrift" }, family: '"Segoe Script", "Snell Roundhand", "Brush Script MT", Z003, cursive', wt: 700, ls: "0" },
+  { id: "tech", name: { en: "Tech", de: "Technik" }, family: '"KV Tech", sans-serif', wt: 700, up: true },
+  { id: "elegant", name: { en: "Elegant", de: "Edel" }, family: '"KV Bodoni", serif', wt: 800, k: 1.08 },
+  { id: "typewriter", name: { en: "Typewriter", de: "Schreibmaschine" }, family: '"Courier New", "Nimbus Mono PS", monospace', wt: 700, ls: "-.06em" },
+];
 
 /* ---------- lyrics ---------- */
 
 const syllables = (w) => Math.max(1, (w.toLowerCase().match(/[aeiouyäöüàâéèêëïîôûùаеёиоуыэюя]+/g) || []).length);
 
-export function parseLyrics(lrc, duration = 0) {
+function parseLyrics(lrc, duration = 0) {
   const raw = [];
   for (const row of (lrc || "").split("\n")) {
     const m = row.match(/^\s*\[(\d+):(\d+(?:[.:]\d+)?)\]\s*(.*)$/);
@@ -125,7 +112,7 @@ const bare = (t) => t.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,
 
 const ruler = document.createElement("canvas").getContext("2d");
 function measure(text, wt = 800, family = "KV Outfit", stretch = "normal") {
-  ruler.font = `${wt} 100px "${family}", sans-serif`;
+  ruler.font = `${wt} 100px ${fonts(family)}`;
   if ("fontStretch" in ruler) ruler.fontStretch = stretch;
   return Math.max(0.2, ruler.measureText(text).width / 100);
 }
@@ -133,11 +120,15 @@ function measure(text, wt = 800, family = "KV Outfit", stretch = "normal") {
 class Scene {
   constructor(app, style) {
     this.app = app;
+    this.deep = !!style.deep;
+    this.base = FACES.find((f) => f.id === prefs.font);
     this.words = app.words;
     this.lines = app.lines;
     this.song = app.song;
     this.jump = true;
     this.root = this.el("div", "kv-root", app.stage);
+    if (this.deep) this.root.classList.add("kv-deep");
+    else if (this.base) this.root.style.cssText = `font-family:${this.base.family};font-stretch:${this.base.stretch || "normal"}`;
     this.resize();
     this.timers = new Set();
     this.api = style.make(this);
@@ -154,6 +145,10 @@ class Scene {
   step(i, jump) {
     this.jump = jump;
     this.root.classList.toggle("kv-jump", jump);
+    if (this.app.many && !this.deep) {
+      const l = this.words[i].line;
+      for (const [k, v] of [["--a", this.tone(l)], ["--b", this.tone(l + 1)], ["--c", `color-mix(in srgb, ${this.tone(l + 3)} 60%, var(--fg))`]]) this.root.style.setProperty(k, v);
+    }
     this.api.step(i);
     if (jump) {
       this.root.offsetWidth;
@@ -180,19 +175,31 @@ class Scene {
     const id = setTimeout(() => (this.timers.delete(id), fn()), ms);
     this.timers.add(id);
   }
+  // one of the six colors, counted on and on
+  tone(n) {
+    return `var(--t${((n % 6) + 6) % 6})`;
+  }
+  // the typeface of a line
+  face(n) {
+    return this.base || FACES[(n + this.app.dice) % FACES.length];
+  }
+  // for boards and boxes: only the typefaces that stay legible in capitals
+  plain(n) {
+    return [FACES[0], FACES[1], FACES[5], FACES[7]][(n + this.app.dice) % 4];
+  }
   // font size in units so that the text stays inside `max` units
-  fs(text, size, { wt = 800, family, stretch, max = this.mw } = {}) {
+  fs(text, size, { wt = 800, family = this.base?.family, stretch = this.base?.stretch, max = this.mw } = {}) {
     return Math.min(size, max / measure(text, wt, family, stretch));
   }
   // absolutely placed word; e.t is the inner element that carries the text
-  word(w, { size = 2.4, wt = 800, up = false, icon = false, letters = false, max = this.mw, family, stretch } = {}) {
+  word(w, { size = 2.4, wt = 800, up = false, icon = false, letters = false, max = this.mw, family = this.base?.family, stretch = this.base?.stretch } = {}) {
     const text = up ? w.text.toUpperCase() : w.text;
     const ic = icon && this.icon(w);
     const e = this.el("div", "kv-w");
     e.size = this.fs(text, size, { wt, family, stretch, max: ic ? max * 0.72 : max });
     e.style.fontSize = `${e.size * this.u}px`;
     e.style.fontWeight = wt;
-    if (family) e.style.fontFamily = `"${family}", sans-serif`;
+    if (family) e.style.fontFamily = fonts(family);
     if (stretch) e.style.fontStretch = stretch;
     e.t = this.el("span", "kv-t", e, letters ? null : text);
     e.wide = measure(text, wt, family, stretch) * e.size;
@@ -207,7 +214,7 @@ class Scene {
   icon(w) {
     const hit = ICONS.find(([re]) => re.test(bare(w.text)));
     if (!hit) return null;
-    return this.el("i", `kv-ico mdi mdi-${hit[1]}`);
+    return icon(hit[1], "kv-ico");
   }
   pose(e, p, ms = 450, ease = OUT, delay = 0) {
     const q = { x: 0, y: 0, z: 0, r: 0, rx: 0, ry: 0, k: 0, s: 1, sx: 1, sy: 1, o: 1, b: 0, ...p };
@@ -274,10 +281,12 @@ class Scene {
 /* ---------- colours ---------- */
 
 const PALETTES = {
-  kleim: { a: "#ff6b1a", b: "#ffb357", c: "#8d93b3", bg: "#0a0b10", fg: "#f3f1ec", on: "#1a0c04" },
-  papier: { a: "#f23a08", b: "#ffb066", c: "#a77d18", bg: "#fdfaf5", fg: "#2a211c", on: "#a81f00" },
+  vivid: { a: "#ff4d6d", b: "#ffc400", c: "#b9b1e0", bg: "#0d0722", fg: "#ffffff", on: "#14060c", t: ["#ff4d6d", "#ffc400", "#2ee6a6", "#29b6ff", "#a66bff", "#ff6ad5"] },
+  neon: { a: "#39ff14", b: "#00f0ff", c: "#8f96b8", bg: "#040407", fg: "#ffffff", on: "#050805", t: ["#39ff14", "#00f0ff", "#ff2bd6", "#faff00", "#ff5e1a", "#8f6bff"] },
+  orange: { a: "#ff6b1a", b: "#ffb357", c: "#8d93b3", bg: "#0a0b10", fg: "#f3f1ec", on: "#1a0c04", t: ["#ff6b1a", "#ffd23f", "#ff4f8b", "#37e0c8", "#9583ff", "#ffb357"] },
+  paper: { a: "#f23a08", b: "#ffb066", c: "#a77d18", bg: "#fdfaf5", fg: "#2a211c", on: "#a81f00", t: ["#f23a08", "#c2185b", "#00838f", "#5e35b1", "#2e7d32", "#c96a00"], ton: "#ffffff" },
 };
-const COLOR_NAMES = { cover: "Cover", kleim: "Kleim", papier: "Papier" };
+const COLORS = ["cover", ...Object.keys(PALETTES)];
 
 function hueOf([r, g, b]) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -286,45 +295,69 @@ function hueOf([r, g, b]) {
   return (h * 60 + 360) % 360;
 }
 function fromCover(p) {
-  if (!p) return PALETTES.kleim;
+  if (!p) return PALETTES.orange;
   const hs = [p.primary, p.accent, p.on_dark, p.background_dark].filter(Boolean).map(hueOf).filter((h) => h != null);
-  if (!hs.length) return { a: "#ffffff", b: "#c9ccd6", c: "#8e93a3", bg: "#0b0c10", fg: "#f3f1ec", on: "#14151b" };
+  if (!hs.length) return { a: "#ffffff", b: "#c9ccd6", c: "#8e93a3", bg: "#0b0c10", fg: "#f3f1ec", on: "#14151b", t: PALETTES.orange.t };
   const h = hs[0];
   let h2 = hs.find((x) => Math.abs(((x - h + 540) % 360) - 180) > 28);
   if (h2 == null) h2 = (h + 42) % 360;
-  return { a: `hsl(${h} 96% 68%)`, b: `hsl(${h2} 92% 78%)`, c: `hsl(${(h2 + 18) % 360} 34% 62%)`, bg: `hsl(${h} 38% 6%)`, fg: "#f6f3ee", on: `hsl(${h} 70% 13%)` };
+  // six tones for the 3D styles: the cover first, then what goes well with it
+  const t = [h, h2, h + 180, h2 + 45, h - 50, h2 + 160].map((x, n) => `hsl(${Math.round((x + 720) % 360)} ${n % 2 ? 94 : 96}% ${n % 2 ? 70 : 65}%)`);
+  return { t, a: `hsl(${h} 96% 68%)`, b: `hsl(${h2} 92% 78%)`, c: `hsl(${(h2 + 18) % 360} 34% 62%)`, bg: `hsl(${h} 38% 6%)`, fg: "#f6f3ee", on: `hsl(${h} 70% 13%)` };
 }
 
 /* ---------- app ---------- */
 
-class Verse {
-  constructor() {
+// player: now() gives { song, position, playing }, lyrics(song) gives { plain, synced, palette }, cover(song) gives an address.
+// mount: where the page goes. save: keeps the settings. onClose: only where the page can be closed.
+export class App {
+  constructor({ player, save, mount = document.body, onClose }) {
+    this.player = player;
+    this.save = save;
+    this.mount = mount;
+    this.onClose = onClose;
+    if (!COLORS.includes(prefs.color)) prefs.color = "cover";
     const h = (this.host = document.createElement("div"));
-    h.id = "kleim-verse";
-    h.setAttribute("role", "dialog");
-    h.setAttribute("aria-label", "Animierte Lyrics");
+    h.id = "animated-lyrics";
     h.innerHTML = `<div class="kv-glow"></div><div class="kv-shade"></div><div class="kv-stage"></div><div class="kv-rest"></div>
       <div class="kv-ui kv-top"><div class="kv-song"></div><div class="kv-tools">
-        <button class="kv-btn" data-a="color" title="Farben wechseln"></button>
-        <div class="kv-off" title="Text früher oder später zeigen"><button class="kv-btn" data-a="less" aria-label="Text später">−</button><output></output><button class="kv-btn" data-a="more" aria-label="Text früher">+</button></div>
-        <button class="kv-btn" data-a="full" title="Vollbild" aria-label="Vollbild"><i class="mdi mdi-fullscreen"></i></button>
-        <button class="kv-btn kv-x" data-a="close" title="Schließen" aria-label="Lyrics schließen"><i class="mdi mdi-close"></i></button></div></div>
-      <div class="kv-ui kv-bot"><div class="kv-styles" role="group" aria-label="Animationsstil"></div></div>`;
+        <button class="kv-btn" data-a="font" title="${T.changeFont}"></button>
+        <button class="kv-btn" data-a="color" title="${T.change}"></button>
+        <div class="kv-off" title="${T.timing}"><button class="kv-btn" data-a="less" aria-label="${T.later}">−</button><output></output><button class="kv-btn" data-a="more" aria-label="${T.earlier}">+</button></div>
+        <button class="kv-btn" data-a="full" title="${T.full}" aria-label="${T.full}"></button></div></div>
+      <div class="kv-ui kv-bot"><div class="kv-styles kv-list" role="group" aria-label="${T.styles}"></div><div class="kv-styles kv-groups" role="group" aria-label="${T.groups}"></div></div>`;
     const $ = (s) => h.querySelector(s);
     this.stage = $(".kv-stage");
     this.rest = $(".kv-rest");
     this.glow = $(".kv-glow");
     this.songBox = $(".kv-song");
     this.out = $("output");
+    this.tools = $(".kv-tools");
     this.colorBtn = $("[data-a=color]");
-    this.styleBar = $(".kv-styles");
-    for (const s of [{ id: "auto", name: "Auto" }, ...STYLES]) {
+    this.fontBtn = $("[data-a=font]");
+    this.dice = Math.floor(Math.random() * FACES.length);
+    $("[data-a=full]").append(icon("fullscreen"));
+    if (onClose) {
+      const x = Object.assign(document.createElement("button"), { className: "kv-btn kv-x", title: T.close });
+      x.dataset.a = "close";
+      x.setAttribute("aria-label", T.close);
+      x.append(icon("close"));
+      this.tools.append(x);
+    }
+    this.styleBar = $(".kv-list");
+    this.groupBar = $(".kv-groups");
+    const add = (bar, data, name, count) => {
       const b = document.createElement("button");
       b.className = "kv-btn";
-      b.dataset.style = s.id;
-      b.textContent = s.name;
-      this.styleBar.append(b);
-    }
+      Object.assign(b.dataset, data);
+      b.textContent = name;
+      if (count) b.append(Object.assign(document.createElement("small"), { textContent: count }));
+      bar.append(b);
+    };
+    this.addBtn = add;
+    add(this.groupBar, { style: "auto" }, T.all);
+    for (const g of GROUPS) add(this.groupBar, { group: g.id }, name(g), g.styles.length);
+    this.openGroup(groupOf(prefs.style));
     this.lines = [];
     this.words = [];
     this.song = null;
@@ -333,10 +366,11 @@ class Verse {
     h.addEventListener("click", (e) => this.click(e));
     for (const t of ["pointermove", "pointerdown"]) h.addEventListener(t, () => this.wake());
     this.onKey = (e) => {
-      const at = ["auto", ...STYLES.map((s) => s.id)];
+      if (e.target.tagName === "SELECT") return;
+      const at = ["auto", ...GROUPS.flatMap((g) => [`auto-${g.id}`, ...g.styles.map((s) => s.id)])];
       const go = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (e.key === "Escape") this.close();
-      else if (go) this.setStyle(at[(at.indexOf(prefs.style) + go + at.length) % at.length]);
+      if (go) this.setStyle(at[(at.indexOf(prefs.style) + go + at.length) % at.length]);
+      else if (e.key === "Escape" && this.onClose) this.close();
       else return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -348,39 +382,40 @@ class Verse {
   }
 
   async open() {
-    document.body.append(this.host);
+    this.mount.append(this.host);
     addEventListener("keydown", this.onKey, true);
     addEventListener("resize", this.onResize);
     this.label();
     this.paint(null);
     this.wake();
-    this.message("Lyrics werden geladen …");
+    this.message(T.loading);
     try { this.lock = await navigator.wakeLock?.request("screen"); } catch {}
-    await Promise.all(["800 40px 'KV Outfit'", "300 40px 'KV Outfit'", "800 40px 'KV Archivo'", "700 40px 'KV Bodoni'"].map((f) => document.fonts.load(f).catch(() => {})));
-    try {
-      await connect();
-    } catch (err) {
-      console.error("Lyrics", err);
-      return this.message(err.message);
-    }
+    await Promise.all(["800 40px 'KV Outfit'", "300 40px 'KV Outfit'", "800 40px 'KV Archivo'", "700 40px 'KV Bodoni'", "700 40px 'KV Tech'"].map((f) => document.fonts.load(f).catch(() => {})));
     const loop = () => {
-      if (!this.host.isConnected) return;
-      try { this.frame(); } catch (err) { console.error("Lyrics", err); }
-      this.raf = requestAnimationFrame(loop);
+      if (this.closed) return;
+      try { this.frame(); } catch (err) { console.error(err); }
+      requestAnimationFrame(loop);
     };
     loop();
   }
 
   close() {
-    cancelAnimationFrame(this.raf);
+    this.closed = true;
     clearTimeout(this.idle);
     removeEventListener("keydown", this.onKey, true);
     removeEventListener("resize", this.onResize);
-    if (document.fullscreenElement === this.host) document.exitFullscreen();
+    if (document.fullscreenElement) document.exitFullscreen();
     this.lock?.release?.();
     this.scene?.close();
     this.host.remove();
-    current = null;
+    this.onClose();
+  }
+
+  stop(text) {
+    this.song = null;
+    this.state = "";
+    this.host.querySelector(".kv-plain")?.remove();
+    this.message(text);
   }
 
   wake() {
@@ -393,43 +428,77 @@ class Verse {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.style) return this.setStyle(b.dataset.style);
+    if (b.dataset.group) {
+      const g = GROUPS.find((x) => x.id === b.dataset.group);
+      this.openGroup(g === this.group ? null : g);
+      return this.label();
+    }
     const a = b.dataset.a;
-    if (a === "close") this.close();
-    else if (a === "full") document.fullscreenElement ? document.exitFullscreen() : this.host.requestFullscreen?.();
+    if (a === "close") return this.close();
+    if (a === "full") document.fullscreenElement ? document.exitFullscreen() : this.host.requestFullscreen?.();
     else if (a === "color") {
-      const all = Object.keys(COLOR_NAMES);
-      prefs.color = all[(all.indexOf(prefs.color) + 1) % all.length];
+      prefs.color = COLORS[(COLORS.indexOf(prefs.color) + 1) % COLORS.length];
       this.paint(this.palette);
       this.rebuild();
+    } else if (a === "font") {
+      const all = ["mix", ...FACES.map((f) => f.id)];
+      prefs.font = all[(all.indexOf(prefs.font) + 1) % all.length];
+      this.rebuild();
     } else if (a === "less" || a === "more") prefs.offset = Math.round((prefs.offset + (a === "more" ? 0.1 : -0.1)) * 10) / 10;
-    save();
+    this.save();
     this.label();
   }
 
+  /** Shows the styles of a group in the upper row, or none. */
+  openGroup(g) {
+    this.group = g;
+    this.styleBar.hidden = !g;
+    this.styleBar.replaceChildren();
+    if (!g) return;
+    this.addBtn(this.styleBar, { style: `auto-${g.id}` }, T.mixed);
+    for (const s of g.styles) this.addBtn(this.styleBar, { style: s.id }, name(s));
+    this.styleBar.scrollLeft = 0;
+  }
   setStyle(id) {
     prefs.style = id;
-    save();
+    this.bag = [];
+    const g = groupOf(id);
+    if (g !== this.group) this.openGroup(g);
+    this.save();
     this.label();
     this.pick(true);
     this.rebuild();
   }
 
   label() {
-    this.colorBtn.textContent = `Farben: ${COLOR_NAMES[prefs.color]}`;
-    this.out.textContent = `${prefs.offset > 0 ? "+" : ""}${prefs.offset.toFixed(1).replace(".", ",")} s`;
-    for (const b of this.styleBar.children) {
-      const on = b.dataset.style === prefs.style;
-      b.setAttribute("aria-pressed", on);
-      if (on) this.styleBar.scrollTo({ left: b.offsetLeft - (this.styleBar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+    const face = FACES.find((f) => f.id === prefs.font);
+    this.colorBtn.textContent = `${T.colors}: ${T[prefs.color]}`;
+    this.fontBtn.textContent = `${T.font}: ${face ? name(face) : T.mixed}`;
+    this.out.textContent = `${prefs.offset > 0 ? "+" : ""}${prefs.offset.toFixed(1).replace(".", T.point)} s`;
+    const now = groupOf(prefs.style)?.id;
+    for (const bar of [this.styleBar, this.groupBar]) {
+      for (const b of bar.children) {
+        const on = b.dataset.style === prefs.style, { group } = b.dataset;
+        if (group) {
+          b.setAttribute("aria-expanded", group === this.group?.id);
+          b.classList.toggle("has", group === now);
+        } else b.setAttribute("aria-pressed", on);
+        if (on || (group && group === this.group?.id)) bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+      }
     }
   }
 
   paint(palette) {
     this.palette = palette;
-    const p = prefs.color === "cover" ? fromCover(palette) : PALETTES[prefs.color] || PALETTES.kleim;
-    for (const [k, v] of Object.entries(p)) this.host.style.setProperty(`--${k}`, v);
-    this.host.classList.toggle("kv-paper", prefs.color === "papier");
-    this.host.classList.toggle("kv-kleim", prefs.color === "kleim");
+    const p = prefs.color === "cover" ? fromCover(palette) : PALETTES[prefs.color] || PALETTES.orange;
+    for (const [k, v] of Object.entries(p)) if (k !== "t") this.host.style.setProperty(`--${k}`, v);
+    p.t.forEach((v, n) => this.host.style.setProperty(`--t${n}`, v));
+    this.host.style.setProperty("--ton", p.ton || "#12060c");
+    this.many = prefs.color === "vivid" || prefs.color === "neon";
+    this.host.classList.toggle("kv-vivid", prefs.color === "vivid");
+    this.host.classList.toggle("kv-neon", prefs.color === "neon");
+    this.host.classList.toggle("kv-paper", prefs.color === "paper");
+    this.host.classList.toggle("kv-orange", prefs.color === "orange");
   }
 
   message(text) {
@@ -450,21 +519,16 @@ class Verse {
     this.scene?.close();
     this.scene = null;
     this.host.querySelector(".kv-plain")?.remove();
-    this.glow.style.backgroundImage = song.cover ? `url("${song.cover}")` : "none";
-    this.glow.classList.toggle("on", !!song.cover);
+    this.glow.classList.remove("on");
     this.songBox.replaceChildren();
-    if (song.cover) this.songBox.append(Object.assign(new Image(), { src: song.cover, alt: "" }));
+    if (song.art) this.loadCover(song);
     const box = document.createElement("div");
     box.append(Object.assign(document.createElement("b"), { textContent: song.title }), Object.assign(document.createElement("span"), { textContent: song.artist }));
     this.songBox.append(box);
-    const [palette, lyrics] = await Promise.all([
-      song.imageId ? api.sendCommand("metadata/get_image_palette", { image_id: song.imageId }).catch(() => null) : null,
-      song.track ? api.sendCommand("metadata/get_track_lyrics", { track: song.track }).catch((err) => (console.error("Lyrics", err), [])) : [],
-    ]);
+    const { plain, synced, palette } = await this.player.lyrics(song).catch(() => ({}));
     if (this.song !== song) return; // skipped to another song meanwhile
     this.paint(palette);
-    const [plain, lrc] = lyrics || [];
-    Object.assign(this, parseLyrics(lrc, song.duration));
+    Object.assign(this, parseLyrics(synced, song.duration));
     this.state = this.words.length ? "synced" : plain ? "plain" : "none";
     if (this.state === "plain") {
       const p = document.createElement("div");
@@ -475,14 +539,27 @@ class Verse {
     this.pick(true);
   }
 
+  // loaded once and kept, since several places show it
+  async loadCover(song) {
+    const url = await this.player.cover(song).catch(() => "");
+    if (!url || this.song !== song) return;
+    const old = this.cover;
+    this.cover = song.cover = url;
+    if (old?.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(old), 2000); // the last scene may still fade out
+    this.glow.style.backgroundImage = `url("${song.cover}")`;
+    this.glow.classList.add("on");
+    this.songBox.prepend(Object.assign(new Image(), { src: song.cover, alt: "" }));
+    this.restKey = null; // shows it on the title screen too
+  }
+
   // Auto takes turns: a new style every few lines, none twice until all had a turn
   pick(force) {
-    if (prefs.style !== "auto") {
+    if (!isAuto()) {
       this.style = STYLES.find((s) => s.id === prefs.style) || STYLES[0];
       return;
     }
     if (!force && this.style && this.cur >= 0 && this.words[this.cur].line < this.until) return;
-    if (!this.bag.length) this.bag = STYLES.slice().sort(() => Math.random() - 0.5);
+    if (!this.bag.length) this.bag = (groupOf(prefs.style)?.styles || STYLES).slice().sort(() => Math.random() - 0.5);
     this.style = this.bag.pop();
     this.until = (this.words[this.cur]?.line ?? 0) + 4 + Math.floor(Math.random() * 3);
   }
@@ -495,7 +572,7 @@ class Verse {
 
   show(i, jump) {
     const w = this.words[i];
-    if (prefs.style === "auto" && w.k === 0 && w.line >= this.until) {
+    if (isAuto() && w.k === 0 && w.line >= this.until) {
       this.pick(true);
       this.until = w.line + 4 + Math.floor(Math.random() * 3);
       this.scene?.close();
@@ -512,20 +589,21 @@ class Verse {
   }
 
   frame() {
-    const p = player();
-    if (!p) {
+    const now = this.player.now();
+    if (!now) return;
+    if (!now.song) {
       if (this.state !== "idle") {
         this.state = "idle";
         this.song = null;
-        this.message("Gerade läuft nichts. Starte einen Song, dann erscheinen hier die Lyrics.");
+        this.message(T.idle);
       }
       return;
     }
-    const song = songOf(p.item);
+    const { song, position: pos } = now;
     if (song.id !== this.song?.id) this.load(song);
-    if (this.state !== "synced") return this.showRest(p.pos, null);
+    if (this.state !== "synced") return this.showRest(pos, null);
 
-    const t = p.pos + prefs.offset + LEAD;
+    const t = pos + prefs.offset + LEAD;
     let i = this.cur;
     const ws = this.words;
     if (i >= ws.length || (i >= 0 && ws[i].t > t) || (ws[i + 4] && ws[i + 4].t <= t)) {
@@ -565,8 +643,8 @@ class Verse {
           add("b", this.song.title);
           add("span", this.song.artist);
         }
-        if (key === "loading") add("p", "Lyrics werden geladen …");
-        if (key === "none") add("p", "Für diesen Song gibt es keine Lyrics.");
+        if (key === "loading") add("p", T.loading);
+        if (key === "none") add("p", T.none);
         if (next) {
           const d = document.createElement("div");
           d.className = "kv-dots";
@@ -582,15 +660,4 @@ class Verse {
       this.rest.querySelectorAll(".kv-dots i").forEach((d, k) => d.classList.toggle("on", k < n));
     }
   }
-}
-
-let current = null;
-export function openVerse() {
-  if (current) return;
-  const css = "kleim-verse-css";
-  const start = () => { current = new Verse(); current.open(); };
-  if (document.getElementById(css)) return start();
-  const link = Object.assign(document.createElement("link"), { id: css, rel: "stylesheet", href: new URL("./verse.css?v=1", import.meta.url).href });
-  link.onload = start;
-  document.head.append(link);
 }
