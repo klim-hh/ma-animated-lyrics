@@ -1,0 +1,7 @@
+/* The page around the lyrics: only what the browser window needs. */
+@font-face { font-family: "KV Outfit"; font-weight: 100 900; font-display: swap; src: url('./fonts/outfit.woff2') format('woff2'); }
+@font-face { font-family: "KV Outfit"; font-weight: 100 900; font-display: swap; src: url('./fonts/outfit-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+@font-face { font-family: "KV Archivo"; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url('./fonts/archivo.woff2') format('woff2'); }
+@font-face { font-family: "KV Bodoni"; font-weight: 400 900; font-display: swap; src: url('./fonts/bodoni.woff2') format('woff2'); }
+@font-face { font-family: "KV Tech"; font-weight: 100 900; font-display: swap; src: url('./fonts/space-grotesk.woff2') format('woff2'); }
+html, body { margin: 0; height: 100%; background: #0a0b10; }
