@@ -29,32 +29,62 @@ const put = (S, parent, text, size, css = "") => {
   return e;
 };
 const move = (S, e, t, ms, ease = OUT) => {
-  e.style.transition = !ms || S.jump ? "none" : `transform ${ms}ms ${ease}, opacity ${Math.round(ms * 0.6)}ms ease, color ${ms}ms ease`;
+  e.style.transition = !ms || S.jump ? "none" : `transform ${ms}ms ${ease}, opacity ${Math.round(ms * 0.6)}ms ease`;
   e.style.transform = t;
 };
-/** Letters with thickness: the same word many times, one behind the other. */
-const solid = (S, parent, f, text, size, { n = 16, deep = 0.95 } = {}) => {
+/** Letters with thickness: chunky 16-bit voxel extrusion layers behind the front face. */
+const solid = (S, parent, f, text, size, { n = 8, deep = 1.05 } = {}) => {
   const g = S.el("div", "kv-world kv-free", parent);
   for (let i = n - 1; i >= 0; i--) {
-    const e = put(S, g, say(f, text), size, type(f) + (i ? `color:${dark("--b", 74 - (i / n) * 40)}` : ""));
+    const e = put(S, g, say(f, text), size, type(f) + (i ? `color:${dark("--b", 76 - (i / n) * 44)}` : ""));
     e.classList.add(i ? "kv-lay" : "kv-grad");
     e.style.transform = at(S, 0, 0, (0.5 - i / (n - 1)) * deep) + MID;
   }
   return g;
 };
+/** Shared crisp pixel-dithered horizontal bands + integer-snapped square pixel stars behind 3D scenes. */
+const pxBack = (S, n = 24) => {
+  const colors = [0, 1, 2, 3, 4, 5].map((k) => S.css(`--t${k}`) || "#f2e9d8");
+  const pts = Array.from({ length: n }, (_, k) => ({
+    x: rnd(k * 5 + 1),
+    y: rnd(k * 9 + 3),
+    s: k % 4 === 0 ? 4 : 2,
+    c: k % 3 === 0 ? colors[k % colors.length] : "#f2efe8",
+    ph: rnd(k * 13 + 2) * 6.28,
+  }));
+  let clock = 0;
+  S.canvas((g, dt, w, h) => {
+    clock += dt;
+    g.imageSmoothingEnabled = false;
+    const bandH = Math.max(12, Math.floor(h / 18));
+    for (let row = 0; row * bandH < h; row++) {
+      g.fillStyle = row % 2 === 0 ? "rgba(255,255,255,0.022)" : "rgba(0,0,0,0.075)";
+      g.fillRect(0, row * bandH, w, bandH);
+    }
+    for (const p of pts) {
+      g.globalAlpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(clock * 2.2 + p.ph));
+      g.fillStyle = p.c;
+      g.fillRect(Math.floor(p.x * w), Math.floor(p.y * h), p.s, p.s);
+    }
+    g.globalAlpha = 1;
+  });
+};
 const stars = (S, n = 80) => {
   const p = Array.from({ length: n }, () => [Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() + 0.03]);
   const st = { v: 0.1 }, color = [0, 1, 2, 3, 4, 5].map((k) => S.css(`--t${k}`));
   S.canvas((g, dt, w, h) => {
+    g.imageSmoothingEnabled = false;
     st.v += (0.09 - st.v) * Math.min(1, dt * 3);
     for (let k = 0; k < p.length; k++) {
       const q = p[k];
       g.fillStyle = color[k % 6];
       if ((q[2] -= st.v * dt) < 0.04) q[2] = 1;
-      const r = Math.max(1, (0.018 * S.u) / q[2]);
-      g.globalAlpha = Math.min(0.75, 1.05 - q[2]);
-      g.fillRect(w / 2 + ((q[0] / q[2]) * w) / 3, h / 2 + ((q[1] / q[2]) * h) / 3, r, r);
+      const raw = (0.026 * S.u) / q[2];
+      const r = raw > 5 ? 6 : raw > 3 ? 4 : 2;
+      g.globalAlpha = Math.min(0.82, 1.05 - q[2]);
+      g.fillRect(Math.floor(w / 2 + ((q[0] / q[2]) * w) / 3), Math.floor(h / 2 + ((q[1] / q[2]) * h) / 3), r, r);
     }
+    g.globalAlpha = 1;
   });
   return st;
 };
@@ -75,11 +105,16 @@ const words = (S, e, line, f, n) => {
   e.textContent = "";
   return line.words.map((w, k) => { if (k) e.append(" "); return tint(S, S.el("span", "kv-say", e, say(f, w.text)), n + k); });
 };
-const light = (es, k) => es.forEach((e, j) => { e.style.color = j <= k ? "var(--a)" : ""; e.classList.toggle("now", j === k); });
+const light = (es, k) => es.forEach((e, j) => {
+  e.style.color = j <= k ? "var(--a)" : "";
+  e.classList.toggle("now", j === k);
+  e.classList.toggle("kv-px-active", j === k);
+});
 
 /* ---------- one word at a time ---------- */
 
 const block = (S) => {
+  pxBack(S, 28);
   const world = space(S, S.root, 10);
   let old;
   return {
@@ -102,6 +137,7 @@ const block = (S) => {
 };
 
 const fold = (S) => {
+  pxBack(S, 24);
   const world = space(S, S.root, 9);
   let old;
   // a paper strip: every letter hangs on the edge of the one before it
@@ -133,12 +169,40 @@ const fold = (S) => {
 };
 
 const shatter = (S) => {
+  const sparks = [];
+  const colors = [0, 1, 2, 3, 4, 5].map((k) => S.css(`--t${k}`) || "#f2e9d8");
+  S.canvas((g, dt, w, h) => {
+    g.imageSmoothingEnabled = false;
+    const bandH = Math.max(12, Math.floor(h / 18));
+    for (let row = 0; row * bandH < h; row++) {
+      g.fillStyle = row % 2 === 0 ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.07)";
+      g.fillRect(0, row * bandH, w, bandH);
+    }
+    for (let k = sparks.length - 1; k >= 0; k--) {
+      const p = sparks[k];
+      p.life += dt;
+      if (p.life >= p.max) { sparks.splice(k, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += h * 0.24 * dt;
+      g.globalAlpha = Math.max(0, 1 - p.life / p.max);
+      g.fillStyle = p.c;
+      g.fillRect(Math.floor(p.x), Math.floor(p.y), p.s, p.s);
+    }
+    g.globalAlpha = 1;
+  });
   const world = space(S, S.root, 8);
   let old;
   const spin = (n, a) => `rotateX(${(rnd(n) - 0.5) * a}deg) rotateY(${(rnd(n + 3) - 0.5) * a}deg) rotateZ(${(rnd(n + 7) - 0.5) * a * 0.6}deg)`;
   return {
     step(i) {
       const w = S.words[i], ms = quick(w, 560);
+      for (let k = 0; k < 18; k++) {
+        const ang = (k / 18) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+        const spd = (0.14 + Math.random() * 0.36) * Math.min(S.W, S.H);
+        sparks.push({ x: S.W / 2, y: S.H / 2, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - S.H * 0.08, s: k % 3 === 0 ? 5 : 3, c: colors[(i + k) % colors.length], life: 0, max: 0.45 + Math.random() * 0.3 });
+      }
+      if (sparks.length > 160) sparks.splice(0, sparks.length - 160);
       if (old) {
         const o = old;
         o.ls.forEach((l, j) => {
@@ -149,7 +213,7 @@ const shatter = (S) => {
       }
       const f = S.face(w.line), e = (old = put(S, world, null, fit(S, f, w.text, 3, S.mw * 0.86), type(f)));
       e.classList.add("kv-free");
-      S.split(e, say(f, w.text)).forEach((l, j) => { l.style.color = S.tone(i + j); });
+      S.split(e, say(f, w.text)).forEach((l, j) => { l.style.color = S.tone(i + j); l.style.textShadow = "4px 4px 0 #09080c"; });
       const d = i % 2 ? 1 : -1, t = (a) => `rotateX(${a * 0.3}deg) rotateY(${a}deg)${MID}`;
       S.anim(e, [{ transform: t(-14 * d) }, { transform: t(14 * d) }], { duration: Math.max(900, w.dur * 1000 + 300), easing: "ease-in-out" });
       e.ls.forEach((l, j) => S.anim(l, [
@@ -163,66 +227,73 @@ const shatter = (S) => {
 
 /* ---------- a line at a time ---------- */
 
-const cube = byLine((S, line, box, id) => {
-  const roll = id % 2 === 1, W = roll ? Math.min(11, S.vw * 0.8) : Math.min(6, S.vw * 0.62), H = roll ? 3.4 : 3.9, D = roll ? H : W, f = S.face(id);
-  const world = tint(S, space(S, box, 13), id);
-  const face = (w, h, t) => {
-    const e = S.el("div", "kv-face", world);
-    e.style.cssText = `${type(f)}width:${px(S, w)};height:${px(S, h)};transform:${t}${MID}`;
-    return e;
-  };
-  const side = [0, 1, 2, 3].map((n) => face(W, H, `${roll ? `rotateX(${-90 * n}deg)` : `rotateY(${90 * n}deg)`} translateZ(${px(S, D / 2)})`));
-  for (const q of [1, -1]) face(D, roll ? H : D, `${roll ? `rotateY(${90 * q}deg)` : `rotateX(${90 * q}deg)`} translateZ(${px(S, (roll ? W : H) / 2)})`).style.background = dark("--b", 58);
-  const fill = (j) => {
-    const w = line.words[j], e = tint(S, side[((j % 4) + 4) % 4], id + j);
-    e.textContent = w ? say(f, w.text) : "";
-    e.style.fontSize = px(S, w ? fit(S, f, w.text, roll ? 2.5 : 1.9, W * 0.88) : 1);
-  };
-  let last = null;
-  return {
-    say(k, w) {
-      if (last === null || k !== last + 1) for (let j = k - 2; j < k + 2; j++) fill(j);
-      else fill(k + 1); // this side is turned away right now
-      side.forEach((e, n) => { const on = n === k % 4; e.style.background = on ? "var(--a)" : dark("--a", 52); e.style.color = on ? "var(--ton)" : `color-mix(in srgb, var(--a) 70%, #fff)`; });
-      const t = roll ? `rotateY(18deg) rotateX(${90 * k - 9}deg)` : `rotateX(-15deg) rotateY(${17 - 90 * k}deg)`;
-      move(S, world, `${at(S, 0, 0, -D / 2)} ${t}`, last === null ? 0 : quick(w, 460), "cubic-bezier(.3,1.3,.5,1)");
-      if (last === null) S.anim(world.view, [{ transform: "scale(.15) rotate(-25deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: quick(w, 480), easing: BACK });
-      last = k;
-    },
-    leave: (b) => S.leave(b, [{ transform: "none", opacity: 1 }, { transform: "translateY(-30%) scale(.3)", opacity: 0 }], 300),
-  };
-});
+const cube = (S) => {
+  pxBack(S, 22);
+  return byLine((S, line, box, id) => {
+    const roll = id % 2 === 1, W = roll ? Math.min(11, S.vw * 0.8) : Math.min(6, S.vw * 0.62), H = roll ? 3.4 : 3.9, D = roll ? H : W, f = S.face(id);
+    const world = tint(S, space(S, box, 13), id);
+    const face = (w, h, t) => {
+      const e = S.el("div", "kv-face", world);
+      e.style.cssText = `${type(f)}width:${px(S, w)};height:${px(S, h)};transform:${t}${MID}`;
+      return e;
+    };
+    const side = [0, 1, 2, 3].map((n) => face(W, H, `${roll ? `rotateX(${-90 * n}deg)` : `rotateY(${90 * n}deg)`} translateZ(${px(S, D / 2)})`));
+    for (const q of [1, -1]) face(D, roll ? H : D, `${roll ? `rotateY(${90 * q}deg)` : `rotateX(${90 * q}deg)`} translateZ(${px(S, (roll ? W : H) / 2)})`).style.background = dark("--b", 58);
+    const fill = (j) => {
+      const w = line.words[j], e = tint(S, side[((j % 4) + 4) % 4], id + j);
+      e.textContent = w ? say(f, w.text) : "";
+      e.style.fontSize = px(S, w ? fit(S, f, w.text, roll ? 2.5 : 1.9, W * 0.88) : 1);
+    };
+    let last = null;
+    return {
+      say(k, w) {
+        if (last === null || k !== last + 1) for (let j = k - 2; j < k + 2; j++) fill(j);
+        else fill(k + 1); // this side is turned away right now
+        side.forEach((e, n) => { const on = n === k % 4; e.style.backgroundColor = on ? "var(--a)" : dark("--a", 52); e.style.color = on ? "var(--ton)" : `color-mix(in srgb, var(--a) 72%, #fff)`; });
+        const t = roll ? `rotateY(18deg) rotateX(${90 * k - 9}deg)` : `rotateX(-15deg) rotateY(${17 - 90 * k}deg)`;
+        move(S, world, `${at(S, 0, 0, -D / 2)} ${t}`, last === null ? 0 : quick(w, 460), "cubic-bezier(.3,1.3,.5,1)");
+        if (last === null) S.anim(world.view, [{ transform: "scale(.15) rotate(-25deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: quick(w, 480), easing: BACK });
+        last = k;
+      },
+      leave: (b) => S.leave(b, [{ transform: "none", opacity: 1 }, { transform: "translateY(-30%) scale(.3)", opacity: 0 }], 300),
+    };
+  })(S);
+};
 
-const carousel = byLine((S, line, box, id) => {
-  const f = S.face(id);
-  const base = tall(S) ? 1.45 : 1.8, gap = 0.75;
-  const size = line.words.map((w) => fit(S, f, w.text, base, S.mw * 0.72));
-  const len = line.words.map((w, k) => wide(S, f, w.text) * size[k] + gap);
-  const sum = len.reduce((a, b) => a + b, 0), circ = Math.max(sum, 2 * Math.PI * (tall(S) ? 3 : 4.4)), r = circ / (2 * Math.PI);
-  let pos = 0;
-  const ang = len.map((l) => { const a = ((pos + l / 2) / sum) * 360; pos += l; return a; });
-  const world = space(S, box, 11);
-  for (const y of [-1.35, 1.35]) {
-    const o = S.el("i", "kv-ring", world);
-    o.style.cssText = `--c:${S.tone(id + (y > 0 ? 2 : 4))};width:${px(S, r * 2)};height:${px(S, r * 2)};transform:translateY(${px(S, y)}) rotateX(90deg)${MID}`;
-  }
-  const es = line.words.map((w, k) => tint(S, put(S, world, say(f, w.text), size[k], type(f) + "color:var(--a)"), id + k));
-  let last = null;
-  return {
-    say(k, w) {
-      const ms = quick(w, 560);
-      es.forEach((e, j) => {
-        const off = Math.cos(((ang[j] - ang[k]) * Math.PI) / 180);
-        e.style.opacity = j === k ? 1 : 0.2 + 0.5 * Math.max(0, off);
-        move(S, e, `rotateY(${ang[j]}deg) translateZ(${px(S, r)}) scale(${j === k ? 1.28 : 1})${MID}`, last === null ? 0 : ms);
-      });
-      move(S, world, `${at(S, 0, 0, -r)} rotateX(-10deg) rotateY(${-ang[k]}deg)`, last === null ? 0 : ms);
-      if (last === null) S.anim(world.view, [{ transform: "translateY(35%) scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }], quick(w, 460));
-      last = k;
-    },
-    leave: (b) => S.leave(b, [{ transform: "none", opacity: 1 }, { transform: "translateY(-35%) scale(.7)", opacity: 0 }], 320),
-  };
-});
+const carousel = (S) => {
+  pxBack(S, 24);
+  return byLine((S, line, box, id) => {
+    const f = S.face(id);
+    const base = tall(S) ? 1.45 : 1.8, gap = 0.75;
+    const size = line.words.map((w) => fit(S, f, w.text, base, S.mw * 0.72));
+    const len = line.words.map((w, k) => wide(S, f, w.text) * size[k] + gap);
+    const sum = len.reduce((a, b) => a + b, 0), circ = Math.max(sum, 2 * Math.PI * (tall(S) ? 3 : 4.4)), r = circ / (2 * Math.PI);
+    let pos = 0;
+    const ang = len.map((l) => { const a = ((pos + l / 2) / sum) * 360; pos += l; return a; });
+    const world = space(S, box, 11);
+    for (const y of [-1.35, 1.35]) {
+      const o = S.el("i", "kv-ring", world);
+      o.style.cssText = `--c:${S.tone(id + (y > 0 ? 2 : 4))};width:${px(S, r * 2)};height:${px(S, r * 2)};transform:translateY(${px(S, y)}) rotateX(90deg)${MID}`;
+    }
+    const es = line.words.map((w, k) => tint(S, put(S, world, say(f, w.text), size[k], type(f) + "color:var(--a)"), id + k));
+    let last = null;
+    return {
+      say(k, w) {
+        const ms = quick(w, 560);
+        es.forEach((e, j) => {
+          const off = Math.cos(((ang[j] - ang[k]) * Math.PI) / 180);
+          e.classList.toggle("kv-px-active", j === k);
+          e.style.opacity = j === k ? 1 : 0.2 + 0.5 * Math.max(0, off);
+          move(S, e, `rotateY(${ang[j]}deg) translateZ(${px(S, r)}) scale(${j === k ? 1.24 : 1})${MID}`, last === null ? 0 : ms);
+        });
+        move(S, world, `${at(S, 0, 0, -r)} rotateX(-10deg) rotateY(${-ang[k]}deg)`, last === null ? 0 : ms);
+        if (last === null) S.anim(world.view, [{ transform: "translateY(35%) scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }], quick(w, 460));
+        last = k;
+      },
+      leave: (b) => S.leave(b, [{ transform: "none", opacity: 1 }, { transform: "translateY(-35%) scale(.7)", opacity: 0 }], 320),
+    };
+  })(S);
+};
 
 /* ---------- the whole song in one place ---------- */
 
@@ -255,6 +326,7 @@ const crawl = (S) => {
 };
 
 const drum = (S) => {
+  pxBack(S, 20);
   const world = space(S, S.root, 11), r = 4.3, a = 29;
   let es, cur = -1;
   const show = around(S, S.lines.length, 3, 3, (j) => {
@@ -310,6 +382,7 @@ const flight = (S) => {
 };
 
 const board = (S) => {
+  pxBack(S, 18);
   const box = S.el("div", "kv-board", S.root), ABC = "ABCDEFGHIKLMNOPRSTUVWZ";
   let cur = -1, cols = 0, cells = [], spots = [];
   const lay = (line, n) => { // where every letter goes: break the line, then centre it
@@ -370,22 +443,26 @@ const board = (S) => {
 };
 
 const globe = (S) => {
+  pxBack(S, 26);
   const r = tall(S) ? 3.5 : 3.8, world = space(S, S.root, 11), lon = (j) => j * 25.7, lat = (j) => [0, 31, -31][j % 3];
   for (const t of ["rotateY(0deg)", "rotateY(60deg)", "rotateY(120deg)", "rotateX(90deg)", `translateY(${px(S, -r * 0.6)}) rotateX(90deg) scale(.8)`, `translateY(${px(S, r * 0.6)}) rotateX(90deg) scale(.8)`]) {
     const o = S.el("i", "kv-ring", world);
     o.style.cssText = `--c:${S.tone(world.childElementCount)};width:${px(S, r * 1.96)};height:${px(S, r * 1.96)};transform:${t}${MID}`;
   }
   const show = around(S, S.words.length, 7, 6, (j) => { const w = S.words[j], f = S.face(w.line); return tint(S, put(S, world, say(f, w.text), fit(S, f, w.text, 1, Math.min(4.4, S.mw * 0.5)), type(f) + "color:var(--a)"), j); }, (e, d, fresh, j) => {
-    move(S, e, `rotateY(${lon(j)}deg) rotateX(${lat(j)}deg) translateZ(${px(S, d ? r : r * 1.12)}) scale(${d ? 1 : 1.9})${MID}`, fresh ? 0 : quick(S.words[Math.max(0, j - d)], 480), d ? OUT : BACK);
+    e.classList.toggle("kv-px-active", d === 0);
+    move(S, e, `rotateY(${lon(j)}deg) rotateX(${lat(j)}deg) translateZ(${px(S, d ? r : r * 1.12)}) scale(${d ? 1 : 1.78})${MID}`, fresh ? 0 : quick(S.words[Math.max(0, j - d)], 480), d ? OUT : BACK);
     e.style.opacity = d ? (Math.abs(d) < 3 ? 0.7 : Math.abs(d) < 5 ? 0.36 : 0.15) : 1;
   });
   return { step(i) { show(i); move(S, world, `${at(S, 0, 0, -r)} rotateX(${-lat(i)}deg) rotateY(${-lon(i)}deg)`, quick(S.words[i], 560)); } };
 };
 
 const helix = (S) => {
+  pxBack(S, 26);
   const r = tall(S) ? 2.7 : 3.9, a = 47, up = tall(S) ? 1.35 : 1.05, world = space(S, S.root, 10);
   const show = around(S, S.words.length, 6, 5, (j) => { const w = S.words[j], f = S.face(w.line); return tint(S, put(S, world, say(f, w.text), fit(S, f, w.text, 1.15, S.mw * 0.42), type(f) + "color:var(--a)"), j); }, (e, d, fresh, j) => {
-    move(S, e, `rotateY(${j * a}deg) ${at(S, 0, j * up, r)} scale(${d ? 1 : 2.05})${MID}`, fresh ? 0 : quick(S.words[Math.max(0, j - d)], 480), d ? OUT : BACK);
+    e.classList.toggle("kv-px-active", d === 0);
+    move(S, e, `rotateY(${j * a}deg) ${at(S, 0, j * up, r)} scale(${d ? 1 : 1.92})${MID}`, fresh ? 0 : quick(S.words[Math.max(0, j - d)], 480), d ? OUT : BACK);
     e.style.opacity = d ? (1 - Math.abs(d) * 0.13) * (Math.cos((d * a * Math.PI) / 180) > 0 ? 0.75 : 0.32) : 1;
   });
   return { step(i) { show(i); move(S, world, `${at(S, 0, 0, -r)} rotateX(-7deg) rotateY(${-i * a}deg) translateY(${px(S, -i * up)})`, quick(S.words[i], 560)); } };
