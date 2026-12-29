@@ -1,0 +1,109 @@
+/* Animated lyrics for Music Assistant */
+@font-face { font-family: "KV Outfit"; font-weight: 100 900; font-display: swap; src: url('./fonts/outfit.woff2') format('woff2'); }
+@font-face { font-family: "KV Outfit"; font-weight: 100 900; font-display: swap; src: url('./fonts/outfit-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+@font-face { font-family: "KV Archivo"; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url('./fonts/archivo.woff2') format('woff2'); }
+@font-face { font-family: "KV Bodoni"; font-weight: 400 900; font-display: swap; src: url('./fonts/bodoni.woff2') format('woff2'); }
+
+#kleim-verse {
+  position: fixed; inset: 0; z-index: 99999; overflow: clip;
+  background: var(--bg); color: var(--a);
+  font-family: "KV Outfit", "Plus Jakarta Sans", system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none; cursor: default;
+}
+#kleim-verse.kv-idle { cursor: none; }
+#kleim-verse *, #kleim-verse *::before, #kleim-verse *::after { box-sizing: border-box; }
+
+/* background: blurred cover */
+.kv-glow { position: absolute; inset: -20%; background-size: cover; background-position: center; filter: blur(70px) saturate(1.5) brightness(.42); opacity: 0; transition: opacity 1.2s ease; animation: kv-drift 38s ease-in-out infinite alternate; }
+.kv-glow.on { opacity: .85; }
+.kv-shade { position: absolute; inset: 0; background: radial-gradient(75% 75% at 50% 50%, transparent, var(--bg) 130%); opacity: .8; }
+.kv-paper .kv-glow, .kv-paper .kv-shade, .kv-kleim .kv-glow { display: none; }
+@keyframes kv-drift { from { transform: rotate(-3deg) scale(1.02); } to { transform: rotate(5deg) scale(1.18) translate(3%, -2%); } }
+
+.kv-stage { position: absolute; inset: 0; overflow: hidden; }
+.kv-root { position: absolute; inset: 0; overflow: hidden; perspective: 1400px; transition: opacity .35s ease; }
+.kv-root.kv-gone { opacity: 0; }
+.kv-root canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kv-jump, .kv-jump * { transition: none !important; }
+
+/* single word, positioned from the middle of the stage */
+.kv-w { position: absolute; left: 50%; top: 50%; white-space: nowrap; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; will-change: transform, opacity; }
+.kv-t { position: relative; display: inline-block; }
+.kv-l { display: inline-block; white-space: pre; }
+.kv-ico { display: inline-block; font-size: .72em; margin: 0 .16em; vertical-align: .06em; line-height: 1; letter-spacing: 0; }
+.kv-ico::before { line-height: 1 !important; }
+.kv-band { position: absolute; z-index: -1; background: var(--b); }
+.kv-box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); transform-origin: 50% 50%; }
+.kv-cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+
+/* rest: intro, instrumental, no lyrics */
+.kv-rest { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2.2vmin; padding: 8vmin; opacity: 0; transform: scale(.97); transition: opacity .5s ease, transform .7s cubic-bezier(.16,1,.3,1); pointer-events: none; }
+.kv-rest.on { opacity: 1; transform: none; }
+.kv-rest img { width: min(30vmin, 300px); aspect-ratio: 1; object-fit: cover; box-shadow: 0 2vmin 7vmin rgba(0,0,0,.45); }
+.kv-rest b { font-size: clamp(24px, 6.4vmin, 84px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+.kv-rest span { font-size: clamp(15px, 2.9vmin, 34px); font-weight: 500; color: var(--c); }
+.kv-rest p { margin: 0; font-size: clamp(14px, 2.1vmin, 22px); color: var(--fg); opacity: .75; max-width: 46ch; }
+.kv-dots { display: flex; gap: 1.6vmin; height: 2vmin; }
+.kv-dots i { width: 1.6vmin; height: 1.6vmin; background: var(--b); opacity: .25; transition: opacity .3s, transform .4s cubic-bezier(.34,1.56,.64,1); }
+.kv-dots i.on { opacity: 1; transform: scale(1.35); }
+.kv-plain { position: absolute; inset: 0; overflow: auto; padding: 14vh 8vw 24vh; text-align: center; white-space: pre-line; font-size: clamp(18px, 3.2vmin, 34px); line-height: 1.6; font-weight: 600; color: var(--fg); }
+
+/* controls */
+.kv-ui { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 14px; z-index: 5; transition: opacity .3s ease, transform .3s ease; font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif; }
+.kv-top { top: 0; background: linear-gradient(rgba(10,11,16,.82), rgba(10,11,16,.5) 60%, transparent); padding-top: max(14px, env(safe-area-inset-top)); }
+.kv-bot { bottom: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.kv-idle .kv-ui { opacity: 0; pointer-events: none; }
+.kv-idle .kv-top { transform: translateY(-12px); }
+.kv-idle .kv-bot { transform: translateY(12px); }
+.kv-song { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; color: #f3f1ec; }
+.kv-song img { width: 42px; height: 42px; object-fit: cover; flex: none; }
+.kv-song div { min-width: 0; line-height: 1.25; }
+.kv-song b, .kv-song span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv-song b { font-size: 15px; font-weight: 700; }
+.kv-song span { font-size: 13px; opacity: .7; }
+#kleim-verse .kv-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 42px; height: 42px; padding: 0 12px; border: 2px solid #3a4056; background: #191c27; color: #f3f1ec; font: 700 13px/1 "Space Grotesk", sans-serif; cursor: pointer; border-radius: 0; white-space: nowrap; }
+#kleim-verse .kv-btn:hover { background: #222634; border-color: #ff6b1a; }
+#kleim-verse .kv-btn:focus-visible { outline: 2px solid #ff6b1a; outline-offset: 2px; }
+#kleim-verse .kv-btn[aria-pressed="true"] { background: #ff6b1a; border-color: #ff6b1a; color: #0a0b10; }
+.kv-off { display: flex; align-items: center; height: 42px; border: 2px solid #3a4056; background: #191c27; color: #f3f1ec; font: 700 13px/1 "Space Grotesk", sans-serif; }
+#kleim-verse .kv-off .kv-btn { border: 0; height: 38px; min-width: 36px; padding: 0; font-size: 18px; }
+.kv-off output { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+.kv-btn .mdi { font-size: 20px; }
+.kv-styles { position: relative; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; width: 100%; }
+.kv-styles::-webkit-scrollbar { display: none; }
+@media (max-width: 700px) {
+  .kv-top { flex-wrap: wrap; }
+  .kv-song { flex-basis: 100%; order: 2; }
+  .kv-tools { order: 1; width: 100%; }
+}
+.kv-tools { display: flex; gap: 8px; margin-left: auto; }
+.kv-tools .kv-x { margin-left: auto; }
+
+/* --- styles --- */
+.kv-sparkle { position: absolute; right: -.42em; top: -.42em; font-size: .3em; color: var(--b); animation: kv-spark 1.6s ease-in-out infinite; }
+@keyframes kv-spark { 50% { transform: scale(.55) rotate(45deg); opacity: .5; } }
+.kv-frame { position: absolute; inset: -.18em -.26em; border: .045em solid var(--b); }
+.kv-echo { position: absolute; left: 0; top: 0; z-index: -1; color: transparent; -webkit-text-stroke: .016em var(--b); }
+.kv-pill { position: relative; display: inline-block; padding: .28em .62em .32em; background: var(--b); color: var(--on); }
+.kv-pill::after { content: ""; position: absolute; inset: -.06em -.04em .06em .04em; border: .018em solid var(--c); border-radius: inherit; z-index: -1; opacity: .8; }
+.kv-arrow { position: absolute; right: calc(100% + .14em); top: 50%; width: 1.4em; height: 1.4em; margin-top: -.7em; border-radius: 50%; background: var(--b); color: var(--on); display: grid; place-items: center; font-size: .42em; }
+.kv-tape { display: inline-block; text-shadow: none; background: var(--b); color: var(--on); padding: .1em .3em .14em; }
+.kv-dotted { -webkit-mask: radial-gradient(circle at 50% 50%, #000 60%, transparent 68%) 0 0 / .062em .062em; mask: radial-gradient(circle at 50% 50%, #000 60%, transparent 68%) 0 0 / .062em .062em; }
+.kv-tile { position: absolute; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--c); color: var(--on); font-weight: 700; }
+.kv-page { position: absolute; font-family: Georgia, "Times New Roman", serif; text-align: justify; color: var(--pt); line-height: 1.42; }
+.kv-page mark { background: linear-gradient(var(--b), var(--b)) no-repeat 0 60% / 0% 86%; color: inherit; transition: background-size .26s linear; padding: .02em .05em; margin: 0 -.05em; }
+.kv-page mark.on { background-size: 100% 86%; }
+.kv-page .cur { font-weight: 700; text-align: left; font-family: "KV Outfit", sans-serif; color: var(--ph); }
+.kv-grain { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 80% at 50% 50%, transparent 45%, rgba(20,16,30,.62) 118%); }
+.kv-clip-row { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: .5em; white-space: nowrap; transform: translate(-50%, -50%); }
+.kv-fill { position: absolute; left: 50%; white-space: nowrap; transform: translateX(-50%); }
+.kv-silver { font-family: "KV Bodoni", Didot, serif; font-weight: 700; text-transform: uppercase; letter-spacing: -.02em; background-clip: text; -webkit-background-clip: text; color: transparent; }
+.kv-field { display: flex; align-items: center; background: #fff; color: #15161b; border-radius: 9em; box-shadow: 0 .25em 1.2em rgba(0,0,0,.28); padding: .42em .5em .42em .95em; font-weight: 500; white-space: nowrap; }
+.kv-caret { display: inline-block; width: .07em; height: 1.05em; background: var(--caret, #2a7fff); margin-left: .05em; animation: kv-blink .9s steps(1) infinite; vertical-align: -.16em; }
+.kv-block { display: inline-block; width: .5em; height: 1em; background: var(--b); margin-left: .08em; vertical-align: -.14em; animation: kv-blink .9s steps(1) infinite; }
+@keyframes kv-blink { 50% { opacity: .15; } }
+.kv-bubble { width: max-content; background: var(--b); color: var(--on); border-radius: 1.1em 1.1em .2em 1.1em; padding: .36em .8em .42em; margin: .22em 0 0 auto; font-weight: 600; transform-origin: 100% 100%; white-space: nowrap; }
+.kv-bubble:nth-child(even) { background: var(--c); }
+.kv-card { position: relative; overflow: hidden; border-radius: .12em; box-shadow: 0 .4em 2em rgba(0,0,0,.35); }
+.kv-photo { position: absolute; left: 50%; top: 44%; width: 46%; aspect-ratio: 4/3; border: .12em solid #fff; background: #17181d center/cover; box-shadow: 0 .2em .9em rgba(0,0,0,.35); }
+.kv-wall { position: absolute; left: -20%; width: 140%; white-space: nowrap; font-weight: 700; }
