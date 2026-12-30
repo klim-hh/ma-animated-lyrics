@@ -9,6 +9,7 @@ from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Final
 
 from aiohttp import web
+from music_assistant_models.auth import Scope
 from music_assistant_models.enums import EventType, PlaybackState
 from music_assistant_models.errors import MusicAssistantError
 from music_assistant_models.media_items import Track
@@ -16,6 +17,7 @@ from music_assistant_models.media_items import Track
 from music_assistant.controllers.webserver.helpers.auth_middleware import get_current_user
 from music_assistant.models.plugin import PluginProvider
 
+from .cast import CastManager
 from .page import build_page
 
 if TYPE_CHECKING:
@@ -48,10 +50,20 @@ class AnimatedLyricsProvider(PluginProvider):
     """Shows the lyrics of the playing song, word by word, on a page of its own."""
 
     _page: bytes
+    _cast: CastManager
+    _tv_addresses: dict[str, str]
+    _prefs_watchers: dict[str, set[asyncio.Event]]
 
     async def handle_async_init(self) -> None:
         """Build the self-contained lyrics page."""
         self._page = await asyncio.to_thread(build_page)
+        self._cast = CastManager(self.mass)
+        self._tv_addresses = {}
+        self._prefs_watchers = {}
+
+    async def unload(self, is_removed: bool = False) -> None:
+        """Tear down active cast sessions."""
+        await self._cast.unload()
 
     async def handle_page_request(self, request: web.Request, path: str) -> web.StreamResponse:
         """
@@ -62,6 +74,12 @@ class AnimatedLyricsProvider(PluginProvider):
         """
         if path == "prefs":
             return await self._prefs(request)
+        if path == "cast":
+            return await self._handle_cast_info(request)
+        if path == "cast/start" and request.method == "POST":
+            return await self._handle_cast_start(request)
+        if path == "cast/stop" and request.method == "POST":
+            return await self._handle_cast_stop(request)
         if request.method != "GET":
             return web.Response(status=405)
         if path in ("", "index.html"):
@@ -74,6 +92,56 @@ class AnimatedLyricsProvider(PluginProvider):
                 return await (self._song(item) if path == "song" else self._cover(item))
         return web.Response(status=404)
 
+    async def _handle_cast_info(self, request: web.Request) -> web.Response:
+        """Return available Cast devices and current user TV URL."""
+        user = get_current_user()
+        user_id = user.user_id if user else "default"
+        tv_path = self._tv_addresses.get(user_id)
+        if not tv_path:
+            tv_path = self.mass.webserver.provider_pages.create_address(
+                user.user_id if user else "", self, Scope.QUEUES_READ
+            )
+            self._tv_addresses[user_id] = tv_path
+        base = getattr(self.mass.webserver, "base_url", "")
+        tv_url = f"{base}/{tv_path}?tv=1"
+        return web.json_response({
+            "devices": self._cast.list_devices(),
+            "url": tv_url,
+        })
+
+    async def _handle_cast_start(self, request: web.Request) -> web.Response:
+        """Start DashCast on the requested device."""
+        try:
+            body = await request.json()
+            dev_id = str(body.get("device_id") or "")
+            if not dev_id:
+                return web.Response(status=400, text="device_id required")
+            user = get_current_user()
+            user_id = user.user_id if user else "default"
+            tv_path = self._tv_addresses.get(user_id)
+            if not tv_path:
+                tv_path = self.mass.webserver.provider_pages.create_address(
+                    user.user_id if user else "", self, Scope.QUEUES_READ
+                )
+                self._tv_addresses[user_id] = tv_path
+            base = getattr(self.mass.webserver, "base_url", "")
+            tv_url = f"{base}/{tv_path}?tv=1"
+            await self._cast.start(dev_id, tv_url)
+            return web.json_response({"ok": True, "device_id": dev_id, "url": tv_url})
+        except Exception as err:
+            return web.json_response({"error": str(err)}, status=500)
+
+    async def _handle_cast_stop(self, request: web.Request) -> web.Response:
+        """Stop DashCast on the requested device."""
+        try:
+            body = await request.json()
+            dev_id = str(body.get("device_id") or "")
+            if dev_id:
+                await self._cast.stop(dev_id)
+            return web.Response(status=204)
+        except Exception as err:
+            return web.json_response({"error": str(err)}, status=500)
+
     async def _events(self, request: web.Request) -> web.StreamResponse:
         """Stream what is playing, again at every change, until the page is closed."""
         response = web.StreamResponse(headers={"X-Accel-Buffering": "no"})
@@ -81,6 +149,12 @@ class AnimatedLyricsProvider(PluginProvider):
         await response.prepare(request)
         wanted = request.query.get("queue")
         changed = asyncio.Event()
+        user = get_current_user()
+        user_id = user.user_id if user else ""
+        if user_id not in self._prefs_watchers:
+            self._prefs_watchers[user_id] = set()
+        self._prefs_watchers[user_id].add(changed)
+
         unsubscribe = self.mass.subscribe(lambda _event: changed.set(), EVENTS)
         shown: str | None = None
         sent: dict[str, Any] | None = None
@@ -93,6 +167,11 @@ class AnimatedLyricsProvider(PluginProvider):
                 queue = _choose(queues, wanted, shown)
                 shown = queue.queue_id if queue else None
                 state = _state(queues, queue)
+                # Attach latest user preferences for remote sync
+                key = f"{PREFS_KEY}.{user_id}"
+                current_prefs = await self.mass.cache.get(key, provider=self.instance_id)
+                if isinstance(current_prefs, dict):
+                    state["prefs"] = current_prefs
                 now = self.mass.loop.time()
                 if sent is None or _differs(sent, state, now - sent_at):
                     await response.write(f"data: {json.dumps(state)}\n\n".encode())
@@ -107,6 +186,7 @@ class AnimatedLyricsProvider(PluginProvider):
             return response
         finally:
             unsubscribe()
+            self._prefs_watchers[user_id].discard(changed)
 
     def _playing_item(self, queue_id: str | None, item_id: str | None) -> QueueItem | None:
         """Return the playing item of a queue the user may see, None when it moved on."""
@@ -169,6 +249,8 @@ class AnimatedLyricsProvider(PluginProvider):
             provider=self.instance_id,
             persistent=True,
         )
+        for ev in list(self._prefs_watchers.get(user.user_id if user else "", ())):
+            ev.set()
         return web.Response(status=204)
 
 

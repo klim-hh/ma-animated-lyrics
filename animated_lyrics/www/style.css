@@ -484,3 +484,31 @@
 .kv-wave-info { flex: none; font: 700 11px/1 "KV Tech", sans-serif; letter-spacing: .04em; color: #f3f1ec; white-space: nowrap; }
 #animated-lyrics .kv-groups .kv-btn[data-style="wave"] { border-color: #2ef2b8; }
 #animated-lyrics .kv-groups .kv-btn[data-style="wave"][aria-pressed="true"] { background: #2ef2b8; border-color: #2ef2b8; color: #051412; }
+
+
+/* cast & tv receiver */
+.kv-btn.casting { background: #2ef2b8 !important; border-color: #2ef2b8 !important; color: #051412 !important; }
+.kv-tv .kv-ui, .kv-tv .kv-tools [data-a="cast"] { opacity: 0; pointer-events: none; }
+.kv-tv:hover .kv-ui { opacity: 1; pointer-events: auto; }
+.kv-cast-modal { position: fixed; inset: 0; z-index: 100010; background: rgba(5,6,10,.82); backdrop-filter: blur(12px); display: grid; place-items: center; padding: 20px; font-family: "KV Tech", sans-serif; }
+.kv-cast-modal[hidden] { display: none; }
+.kv-cast-card { background: #13151f; border: 2px solid #3a4056; width: min(480px, 94vw); max-height: 90vh; overflow-y: auto; color: #f3f1ec; display: flex; flex-direction: column; gap: 14px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.kv-cast-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a2f42; padding-bottom: 10px; }
+.kv-cast-head h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.kv-cast-close { min-width: 32px !important; height: 32px !important; padding: 0 !important; font-size: 16px; }
+.kv-cast-body h4 { margin: 12px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #ff9d5c; }
+.kv-cast-list { display: flex; flex-direction: column; gap: 6px; }
+.kv-cast-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #1a1d2c; border: 1px solid #2e354a; }
+.kv-cast-dev-info { display: flex; flex-direction: column; }
+.kv-cast-dev-info b { font-size: 14px; }
+.kv-cast-dev-info small { opacity: .6; font-size: 11px; }
+.kv-cast-row .kv-btn { height: 32px !important; font-size: 12px !important; padding: 0 12px !important; }
+.kv-cast-row .kv-btn.active { background: #ff4d6d !important; border-color: #ff4d6d !important; color: #fff !important; }
+.kv-cast-qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 6px; }
+.kv-cast-qr { width: 170px; height: 170px; background: #fff; padding: 6px; display: grid; place-items: center; }
+.kv-cast-qr svg { width: 100%; height: 100%; }
+.kv-cast-url-row { display: flex; width: 100%; gap: 6px; }
+.kv-cast-url { flex: 1; min-width: 0; background: #0c0e15; border: 1px solid #2e354a; color: #f3f1ec; padding: 6px 10px; font-family: monospace; font-size: 11px; }
+.kv-cast-copy { height: 32px !important; font-size: 12px !important; padding: 0 12px !important; }
+.kv-cast-actions { margin-top: 10px; display: flex; }
+.kv-cast-window { width: 100%; }

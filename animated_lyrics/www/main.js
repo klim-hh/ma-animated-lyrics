@@ -16,6 +16,7 @@ function applyFeed(next) {
     Object.assign(s, { id: `${s.queue} ${s.item}`, art: s.cover, cover: "" });
   }
   show(feed.players);
+  if (next.prefs) app?.applyRemotePrefs(next.prefs);
   ma?.setTitle(s ? (s.artist ? `${s.title} – ${s.artist}` : s.title) : "");
 }
 
@@ -129,8 +130,14 @@ function show(list) {
 
 document.title = T.title;
 document.documentElement.lang = LANG;
+const tv = new URL(document.baseURI).searchParams.has("tv");
+const cast = tv ? null : {
+  info: () => fetch("cast").then((r) => r.json()),
+  start: (deviceId) => fetch("cast/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device_id: deviceId }) }).then((r) => r.json()),
+  stop: (deviceId) => fetch("cast/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ device_id: deviceId }) }),
+};
 Object.assign(prefs, await fetch("prefs").then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
-const app = new App({ player, save });
-app.tools.prepend(picker);
+const app = new App({ player, save, cast, tv });
+if (!tv) app.tools.prepend(picker);
 await app.open();
 connect();

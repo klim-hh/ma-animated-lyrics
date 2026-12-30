@@ -1,6 +1,7 @@
 // Animated lyrics: keeps time, draws the page around the styles and holds the settings.
 // Where the song comes from is up to the player it is given, see main.js.
 import { icon } from "./icons.js";
+import { qrSvg } from "./qr.js";
 import { fonts, STYLES as PLAIN } from "./styles.js";
 import { DEEP } from "./styles-3d.js";
 import { PC } from "./styles-pc.js";
@@ -351,21 +352,26 @@ function fromCover(p) {
 // player: now() gives { song, position, playing }, lyrics(song) gives { plain, synced, palette }, cover(song) gives an address.
 // mount: where the page goes. save: keeps the settings. onClose: only where the page can be closed.
 export class App {
-  constructor({ player, save, mount = document.body, onClose }) {
+  constructor({ player, save, mount = document.body, onClose, cast, tv = false }) {
     this.player = player;
     this.save = save;
     this.mount = mount;
     this.onClose = onClose;
+    this.cast = cast;
+    this.tv = tv;
     if (!COLORS.includes(prefs.color)) prefs.color = "cover";
     const h = (this.host = document.createElement("div"));
     h.id = "animated-lyrics";
+    if (this.tv) h.classList.add("kv-tv");
     h.innerHTML = `<div class="kv-glow"></div><div class="kv-shade"></div><div class="kv-stage"></div><div class="kv-rest"></div>
       <div class="kv-ui kv-top"><div class="kv-song"></div><div class="kv-tools">
         <button class="kv-btn" data-a="font" title="${T.changeFont}"></button>
         <button class="kv-btn" data-a="color" title="${T.change}"></button>
         <div class="kv-off" title="${T.timing}"><button class="kv-btn" data-a="less" aria-label="${T.later}">−</button><output></output><button class="kv-btn" data-a="more" aria-label="${T.earlier}">+</button></div>
+        <button class="kv-btn" data-a="cast" title="${T.castTitle}" aria-label="${T.cast}"></button>
         <button class="kv-btn" data-a="full" title="${T.full}" aria-label="${T.full}"></button></div></div>
-      <div class="kv-ui kv-bot"><div class="kv-wave-hud" hidden><div class="kv-wave-bars"></div><span class="kv-wave-info"></span></div><div class="kv-styles kv-list" role="group" aria-label="${T.styles}"></div><div class="kv-styles kv-groups" role="group" aria-label="${T.groups}"></div></div>`;
+      <div class="kv-ui kv-bot"><div class="kv-wave-hud" hidden><div class="kv-wave-bars"></div><span class="kv-wave-info"></span></div><div class="kv-styles kv-list" role="group" aria-label="${T.styles}"></div><div class="kv-styles kv-groups" role="group" aria-label="${T.groups}"></div></div>
+      <div class="kv-cast-modal" hidden><div class="kv-cast-card"><div class="kv-cast-head"><h3>${T.castTitle}</h3><button class="kv-btn kv-cast-close">✕</button></div><div class="kv-cast-body"><div class="kv-cast-devices"><h4>${T.castDevices}</h4><div class="kv-cast-list">…</div></div><div class="kv-cast-qr-box"><h4>${T.castQrHint}</h4><div class="kv-cast-qr"></div><div class="kv-cast-url-row"><input type="text" readonly class="kv-cast-url"><button class="kv-btn kv-cast-copy">${T.castCopy}</button></div></div><div class="kv-cast-actions"><a class="kv-btn kv-cast-window" href="./?tv=1" target="_blank">${T.castWindow}</a></div></div></div></div>`;
     const $ = (s) => h.querySelector(s);
     this.stage = $(".kv-stage");
     this.rest = $(".kv-rest");
@@ -375,7 +381,14 @@ export class App {
     this.tools = $(".kv-tools");
     this.colorBtn = $("[data-a=color]");
     this.fontBtn = $("[data-a=font]");
+    this.castBtn = $("[data-a=cast]");
+    this.castModal = $(".kv-cast-modal");
     this.dice = Math.floor(Math.random() * FACES.length);
+    if (this.cast && !this.tv) {
+      this.castBtn.append(icon("cast"));
+    } else {
+      this.castBtn.hidden = true;
+    }
     const fullBtn = $("[data-a=full]");
     const canFull = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled) && Boolean(this.host.requestFullscreen || this.host.webkitRequestFullscreen);
     if (canFull) {
@@ -498,6 +511,7 @@ export class App {
     }
     const a = b.dataset.a;
     if (a === "close") return this.close();
+    if (a === "cast") return this.openCastModal();
     if (a === "full") {
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
       const run = fsEl
@@ -516,6 +530,86 @@ export class App {
     } else if (a === "less" || a === "more") prefs.offset = Math.round((prefs.offset + (a === "more" ? 0.1 : -0.1)) * 10) / 10;
     this.save();
     this.label();
+  }
+
+  async openCastModal() {
+    if (!this.cast) return;
+    this.castModal.hidden = false;
+    const listEl = this.castModal.querySelector(".kv-cast-list");
+    const qrEl = this.castModal.querySelector(".kv-cast-qr");
+    const urlInput = this.castModal.querySelector(".kv-cast-url");
+    const copyBtn = this.castModal.querySelector(".kv-cast-copy");
+    const closeBtn = this.castModal.querySelector(".kv-cast-close");
+
+    closeBtn.onclick = () => { this.castModal.hidden = true; };
+    this.castModal.onclick = (e) => { if (e.target === this.castModal) this.castModal.hidden = true; };
+
+    copyBtn.onclick = () => {
+      navigator.clipboard?.writeText(urlInput.value).then(() => {
+        copyBtn.textContent = T.castCopied;
+        setTimeout(() => { copyBtn.textContent = T.castCopy; }, 2000);
+      });
+    };
+
+    try {
+      const res = await this.cast.info();
+      const { devices, url } = res;
+      urlInput.value = url;
+      qrEl.innerHTML = qrSvg(url);
+
+      if (!devices || !devices.length) {
+        listEl.innerHTML = `<p style="opacity:.6;font-size:13px">${T.castNone}</p>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      let isAnyActive = false;
+      for (const d of devices) {
+        const row = document.createElement("div");
+        row.className = "kv-cast-row";
+        if (d.active) isAnyActive = true;
+        row.innerHTML = `<div class="kv-cast-dev-info"><b>${d.name}</b><small>${d.model}</small></div>
+          <button class="kv-btn ${d.active ? 'active' : ''}">${d.active ? T.castStop : T.castStart}</button>`;
+        const btn = row.querySelector("button");
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            if (d.active) {
+              await this.cast.stop(d.id);
+            } else {
+              await this.cast.start(d.id);
+            }
+            this.openCastModal();
+          } catch (err) {
+            alert(`${T.castFailed}: ${err.message}`);
+          } finally {
+            btn.disabled = false;
+          }
+        };
+        listEl.append(row);
+      }
+      this.castBtn.classList.toggle("casting", isAnyActive);
+    } catch (err) {
+      listEl.innerHTML = `<p style="color:#ff6b6b;font-size:13px">${err.message}</p>`;
+    }
+  }
+
+  applyRemotePrefs(remote) {
+    let changed = false;
+    for (const k of ["style", "color", "font", "offset"]) {
+      if (remote[k] !== undefined && remote[k] !== prefs[k]) {
+        prefs[k] = remote[k];
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.openGroup(groupOf(prefs.style));
+      this.pick(true);
+      this.paint(this.palette);
+      this.label();
+      this.updateWaveHud(this.cur >= 0 ? this.words[this.cur].t : 0);
+      this.rebuild();
+    }
   }
 
   /** Shows the styles of a group in the upper row, or none. */
