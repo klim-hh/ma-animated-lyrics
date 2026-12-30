@@ -105,7 +105,7 @@ async def test_events_and_song(page):
     mass, queues, session = page
     async with session.get("events") as response:
         assert response.content_type == "text/event-stream"
-        assert response.headers["Cache-Control"] == "no-cache"
+        assert response.headers["Cache-Control"] == "no-store"
         state = await _next(response)
         assert state["players"] == [{"id": "kitchen", "name": "Kitchen"}]
         assert (state["song"]["title"], state["playing"]) == ("Song", True)

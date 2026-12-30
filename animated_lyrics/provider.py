@@ -76,9 +76,7 @@ class AnimatedLyricsProvider(PluginProvider):
 
     async def _events(self, request: web.Request) -> web.StreamResponse:
         """Stream what is playing, again at every change, until the page is closed."""
-        response = web.StreamResponse(
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
-        )
+        response = web.StreamResponse(headers={"X-Accel-Buffering": "no"})
         response.content_type = "text/event-stream"
         await response.prepare(request)
         wanted = request.query.get("queue")
