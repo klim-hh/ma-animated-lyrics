@@ -57,7 +57,7 @@
 .kv-song b, .kv-song span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kv-song b { font-size: 15px; font-weight: 700; }
 .kv-song span { font-size: 13px; opacity: .7; }
-#animated-lyrics .kv-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 42px; height: 42px; padding: 0 12px; border: 2px solid #3a4056; background: #191c27; color: #f3f1ec; font: 700 13px/1 "KV Tech", sans-serif; cursor: pointer; border-radius: 0; white-space: nowrap; }
+#animated-lyrics .kv-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 42px; height: 42px; padding: 0 12px; border: 2px solid #3a4056; background: #191c27; color: #f3f1ec; font: 700 13px/1 "KV Tech", sans-serif; cursor: pointer; border-radius: 0; white-space: nowrap; text-decoration: none; }
 #animated-lyrics .kv-btn:hover { background: #222634; border-color: #ff6b1a; }
 #animated-lyrics .kv-btn:focus-visible { outline: 2px solid #ff6b1a; outline-offset: 2px; }
 #animated-lyrics .kv-btn[aria-pressed="true"] { background: #ff6b1a; border-color: #ff6b1a; color: #0a0b10; }

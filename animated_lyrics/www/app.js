@@ -376,8 +376,23 @@ export class App {
     this.colorBtn = $("[data-a=color]");
     this.fontBtn = $("[data-a=font]");
     this.dice = Math.floor(Math.random() * FACES.length);
-    $("[data-a=full]").append(icon("fullscreen"));
-    if (document.fullscreenEnabled === false) $("[data-a=full]").hidden = true;
+    const fullBtn = $("[data-a=full]");
+    const canFull = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled) && Boolean(this.host.requestFullscreen || this.host.webkitRequestFullscreen);
+    if (canFull) {
+      fullBtn.append(icon("fullscreen"));
+    } else if (window.musicAssistant) {
+      const link = document.createElement("a");
+      link.className = "kv-btn";
+      link.dataset.a = "full";
+      link.href = "./";
+      link.target = "_blank";
+      link.title = T.fullWindow;
+      link.setAttribute("aria-label", T.fullWindow);
+      link.append(icon("fullscreen"));
+      fullBtn.replaceWith(link);
+    } else {
+      fullBtn.hidden = true;
+    }
     if (onClose) {
       const x = Object.assign(document.createElement("button"), { className: "kv-btn kv-x", title: T.close });
       x.dataset.a = "close";
@@ -451,7 +466,8 @@ export class App {
     clearTimeout(this.idle);
     removeEventListener("keydown", this.onKey, true);
     removeEventListener("resize", this.onResize);
-    if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
     this.lock?.release?.();
     this.scene?.close();
     this.host.remove();
@@ -482,7 +498,13 @@ export class App {
     }
     const a = b.dataset.a;
     if (a === "close") return this.close();
-    if (a === "full") (document.fullscreenElement ? document.exitFullscreen?.() : this.host.requestFullscreen?.())?.catch?.(() => {});
+    if (a === "full") {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const run = fsEl
+        ? (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
+        : (this.host.requestFullscreen || this.host.webkitRequestFullscreen)?.call(this.host);
+      run?.catch?.(() => {});
+    }
     else if (a === "color") {
       prefs.color = COLORS[(COLORS.indexOf(prefs.color) + 1) % COLORS.length];
       this.paint(this.palette);
