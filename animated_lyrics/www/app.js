@@ -5,6 +5,7 @@ import { qrSvg } from "./qr.js";
 import { fonts, STYLES as PLAIN } from "./styles.js";
 import { DEEP } from "./styles-3d.js";
 import { PC } from "./styles-pc.js";
+import { KINETIC } from "./styles-kinetic.js";
 import { MORE_3D, MORE_LINES, MORE_SCENES, MORE_WORDS } from "./styles-more.js";
 import { WAVE_COLORS, createDirector } from "./choreo.js";
 import { LANG, T } from "./texts.js";
@@ -22,7 +23,7 @@ const GROUPS = [
   { id: "3d", name: "3D", styles: [...DEEP, ...MORE_3D].map((s) => ({ ...s, deep: true })) },
   { id: "words", name: { en: "Single words", de: "Einzelne Wörter" }, styles: [...PLAIN.filter((s) => WORDS.includes(s.id)), ...MORE_WORDS] },
   { id: "lines", name: { en: "Whole lines", de: "Ganze Zeilen" }, styles: [...PLAIN.filter((s) => LINES.includes(s.id)), ...MORE_LINES] },
-  { id: "scenes", name: { en: "Scenes", de: "Szenen" }, styles: [...PC, ...MORE_SCENES, ...PLAIN.filter((s) => !WORDS.includes(s.id) && !LINES.includes(s.id))] },
+  { id: "scenes", name: { en: "Scenes", de: "Szenen" }, styles: [...PC, ...KINETIC, ...MORE_SCENES, ...PLAIN.filter((s) => !WORDS.includes(s.id) && !LINES.includes(s.id))] },
 ];
 const STYLES = GROUPS.flatMap((g) => g.styles.map((s) => ({ ...s, group: g.id })));
 // "auto" and "wave" mix all styles by wave shape, "auto-<group>" only those of one group
@@ -200,6 +201,7 @@ class Scene {
     setTimeout(() => {
       this.timers.forEach(clearTimeout);
       cancelAnimationFrame(this.raf);
+      this.api?.destroy?.();
       this.root.remove();
     }, 380);
   }
@@ -815,6 +817,7 @@ export class App {
     if (this.state !== "synced") return this.showRest(pos, null);
 
     const t = pos + prefs.offset + LEAD;
+    this.songT = t;
     let i = this.cur;
     const ws = this.words;
     if (i >= ws.length || (i >= 0 && ws[i].t > t) || (ws[i + 4] && ws[i + 4].t <= t)) {
