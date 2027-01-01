@@ -1,67 +1,114 @@
 # Animated Lyrics for Music Assistant
 
-A plugin for [Music Assistant](https://www.music-assistant.io/) that shows the lyrics of the playing song full screen, animated word by word.
+**Word-synchronized, full-screen lyrics for Music Assistant — with 60 visual effects, live casting, and a synchronized second-screen controller.**
 
-![Preview](docs/preview.jpg)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Music Assistant](https://img.shields.io/badge/Music%20Assistant-2.11%2B-2d7d46.svg)](https://www.music-assistant.io/)
 
-There is also a version for Spotify: [Animated Lyrics for Spicetify](spicetify/README.md).
+<p align="center">
+  <img src="docs/preview.jpg" alt="Animated Lyrics preview" width="900">
+</p>
 
-- 60 effects in four groups, 16 of them in 3D (16-bit pixel art), plus Kinetic UI, a retro desktop and the Wave Director
-- Cast to Chromecast / Google Cast devices and Smart TVs via QR code or second screen link
-- Live remote control: style, color, font and timing changes on your device sync to the TV in real time
-- Wave analysis that picks fitting effects and color profiles for each section of the song
-- Colors taken from the album cover, or vivid, neon, orange, paper, wave, sunset, ocean and cyber
-- Eight fonts, or another one for every line
-- Works inside the Music Assistant 2.12 app view and in a tab of its own
-- Follows whatever is playing, or always the player you pick
-- The text can be shown earlier or later when it is out of step
-- For desktop and phone, in English and German
+## Features
 
-## What you need
+- **60 visual effects** across four effect groups
+- **16 pixel-art effects** in 3D, plus Kinetic UI, a retro desktop, and the Wave Director
+- **Cast to TVs and Chromecast devices** with QR-code setup or a second-screen link
+- **Live remote control** for style, colors, font, and timing across connected screens
+- **Wave Director** that analyzes the song and matches effects and colors to each section
+- **Album-aware colors** or vivid presets: neon, orange, paper, wave, sunset, ocean, and cyber
+- **Eight built-in fonts** and the option to use a different font for each line
+- **Desktop and mobile support**, in English and German
+- **Embedded and standalone modes** in Music Assistant 2.12; a standalone tab in Music Assistant 2.11
+- **Player selection** to follow the active queue or stay with a chosen player
+- **Timing controls** to move lyrics earlier or later in real time
 
-- Music Assistant 2.11 or newer (tested with 2.11.2 and 2.12 beta)
-- A source of lyrics with timestamps, such as **LRCLIB** in the settings of Music Assistant
+## Requirements
 
-## Use
+- Music Assistant **2.11 or newer**
+- A timestamped lyrics source, such as **LRCLIB**, enabled in Music Assistant
 
-1. Add **Animated Lyrics** in the Marketplace of Music Assistant, under the community catalog.
-2. Open **Animated Lyrics** in the main menu. On Music Assistant 2.12 it runs directly inside the app; on 2.11 (or via **Open in its own window**) it opens in a tab of its own.
-3. Play a song.
+> Line-timed lyrics are distributed across words by syllable. Exact word-level timing depends on the source's data quality.
 
-| To | do this |
+## Install
+
+1. Open the **Marketplace** in Music Assistant.
+2. Enable the community catalog if needed.
+3. Search for **Animated Lyrics** and add the plugin.
+4. Restart or reload Music Assistant if prompted.
+
+## Open the visualizer
+
+Open **Animated Lyrics** from the Music Assistant main menu, then play a song.
+
+- **Music Assistant 2.12:** the plugin can run directly in the app view.
+- **Music Assistant 2.11:** open the plugin in its own browser tab.
+- You can also choose **Open in its own window** for a standalone view.
+
+Standalone plugin addresses expire. If Music Assistant reports that the page has expired, open Animated Lyrics again from the main menu.
+
+## Controls
+
+| Action | Control |
 | --- | --- |
-| change the effect | pick a group at the bottom, then an effect, or use the left and right arrow keys |
-| cast to Chromecast or TV | press **Cast**, pick your Chromecast or scan the QR code |
-| follow the song's energy wave | pick **Wave Director** at the bottom right |
-| show the text earlier or later | press **+** or **−** |
-| change the colors or the font | press **Colors** or **Font** |
-| stay with one player | pick it in the list at the top |
+| Change effect | Choose a group at the bottom, then select an effect |
+| Next or previous effect | <kbd>←</kbd> / <kbd>→</kbd> |
+| Open on Chromecast or a TV | Select **Cast**, then choose a device or scan the QR code |
+| Follow song energy | Select **Wave Director** |
+| Shift lyrics earlier or later | Use <kbd>+</kbd> / <kbd>−</kbd> or the timing controls |
+| Change colors | Select **Colors** |
+| Change font | Select **Font** |
+| Stay with one player | Choose a player in the top player list |
 
-Your choices are kept for your Music Assistant user.
+Your style and player choices are saved for your Music Assistant user.
 
-## Good to know
+## Spotify / Spicetify
 
-- Lyrics from Music Assistant only come with a time for each line. The words are spread over the line by their syllables, so not every word lands exactly.
-- When opened in a tab of its own, Music Assistant gives the page an address that expires. When it says so, open the page from the menu again.
-- The plugin only talks to your Music Assistant. It looks up lyrics through the sources you set up there, only for the song that is playing and only while the page is open.
+The same visualizer is also available as a Spicetify extension.
+
+- [Installation and usage](spicetify/README.md)
+- [Spicetify Marketplace documentation](https://spicetify.app/docs/advanced-usage/extensions/)
+
+## Privacy
+
+Animated Lyrics communicates with your Music Assistant instance and uses the lyrics sources configured there. It looks up lyrics for the song currently playing and only while the visualizer is open.
 
 ## Development
 
-`animated_lyrics/provider.py` serves the page and streams what is playing via server-sent events. `animated_lyrics/page.py` builds a single self-contained HTML document with inline CSS, base64-encoded WOFF2 fonts and packed JavaScript so it works inside Music Assistant 2.12's sandboxed app view as well as in its own browser tab.
+The plugin server and web page are written in Python and JavaScript.
 
-The page itself is in `animated_lyrics/www`: `app.js` keeps time, `choreo.js` runs the Wave Director, the `styles` files hold the animations and `main.js` connects it to Music Assistant using streaming `fetch` (instead of `EventSource`).
+- `animated_lyrics/provider.py` — serves the visualizer and streams Music Assistant playback data with server-sent events
+- `animated_lyrics/page.py` — builds the self-contained HTML document
+- `animated_lyrics/www/app.js` — playback timing and client behavior
+- `animated_lyrics/www/choreo.js` — Wave Director choreography
+- `animated_lyrics/www/styles/` — visual effect definitions
+- `spicetify/build.py` — packages the web assets for the Spicetify extension
 
-After a change there, pack the version for Spicetify again: `python3 spicetify/build.py`. It puts the same files and `spicetify/spotify.js` into one.
+After editing the page assets, rebuild the Spicetify bundle:
 
-Run the tests in the image of the server:
+```sh
+python3 spicetify/build.py
+```
+
+Run the test suite inside the Music Assistant server image:
 
 ```sh
 docker run --rm -v "$PWD:/work" -w /work --entrypoint sh ghcr.io/music-assistant/server:2.11.2 -c \
   "/app/venv/bin/uv pip install -q --python /app/venv/bin/python pytest pytest-aiohttp pytest-timeout && /app/venv/bin/python -m pytest"
 ```
 
+## Contributing
+
+Bug reports and feature requests are welcome through [GitHub Issues](https://github.com/klim-hh/ma-animated-lyrics/issues). Please include your Music Assistant version, browser or platform, and the song or lyric source involved when reporting a timing or lyrics issue.
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE).
+
 ## Credits
 
-The idea comes from [VoxelVerse](https://voxelwall.app/verse). The code was written from scratch, with the help of Claude Code and Antigravity, and holds no files from there. This project is not affiliated with VoxelWall or Music Assistant.
+The concept was inspired by [VoxelVerse](https://voxelwall.app/verse). The implementation is original and contains no source files from VoxelVerse.
 
-The fonts Outfit, Archivo, Bodoni Moda and Space Grotesk are under the SIL Open Font License, see `animated_lyrics/www/fonts/licenses`. The icons are [Material Design Icons](https://pictogrammers.com/library/mdi/) under the Apache License 2.0.
+The fonts **Outfit**, **Archivo**, **Bodoni Moda**, and **Space Grotesk** are licensed under the SIL Open Font License. Font licenses are included in `animated_lyrics/www/fonts/licenses`. Icons use [Material Design Icons](https://pictogrammers.com/library/mdi/) under Apache License 2.0.
+
+This project is not affiliated with VoxelWall, Music Assistant, Spotify, or Spicetify.
