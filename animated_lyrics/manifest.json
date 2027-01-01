@@ -3,7 +3,7 @@
   "domain": "animated_lyrics",
   "stage": "beta",
   "name": "Animated Lyrics",
-  "description": "Shows the lyrics of the playing song full screen, animated word by word in 59 styles. Supports casting to Chromecast and TVs. Needs a lyrics source with timestamps, such as LRCLIB.",
+  "description": "Shows the lyrics of the playing song full screen, animated word by word in 60 styles. Supports casting to Chromecast and TVs. Needs a lyrics source with timestamps, such as LRCLIB.",
   "codeowners": ["@klim-hh"],
   "provides": ["visualizer"],
   "requirements": [],

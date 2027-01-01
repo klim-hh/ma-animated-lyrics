@@ -50,7 +50,7 @@ const SHAPES = {
   },
   groove: {
     name: { en: "Groove wave", de: "Groove-Welle" },
-    pool: ["turntable", "vinyl-fly", "3d-cassette", "3d-carousel", "3d-drum", "3d-globe", "orbit", "bubbles", "accordion", "focus", "magazine", "old-pc"],
+    pool: ["turntable", "vinyl-fly", "3d-cassette", "3d-carousel", "3d-drum", "3d-globe", "orbit", "bubbles", "accordion", "focus", "magazine", "old-pc", "kinetic-ui"],
     profile: {
       a: "#ff6e40",
       b: "#ffd166",
@@ -110,7 +110,7 @@ const SHAPES = {
   },
   story: {
     name: { en: "Story wave", de: "Szenen-Welle" },
-    pool: ["old-pc", "email-inbox", "cinema", "magazine", "3d-book", "newspaper", "title-cards", "marker"],
+    pool: ["old-pc", "kinetic-ui", "email-inbox", "cinema", "magazine", "3d-book", "newspaper", "title-cards", "marker"],
     profile: {
       a: "#ffb703",
       b: "#fb8500",

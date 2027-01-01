@@ -4,7 +4,7 @@ An extension for [Spicetify](https://spicetify.app/) that shows the lyrics of th
 
 ![Preview](https://raw.githubusercontent.com/klim-hh/ma-animated-lyrics/main/docs/spicetify.jpg)
 
-- 59 effects in four groups, 16 of them in 3D (16-bit pixel art), plus a retro desktop and the Wave Director
+- 60 effects in four groups, 16 of them in 3D (16-bit pixel art), plus Kinetic UI, a retro desktop and the Wave Director
 - Colors taken from the cover, or vivid, neon, orange, paper, wave, sunset, ocean and cyber
 - Eight fonts, or another one for every line
 - Multi-source lyrics with word-level timestamps and automatic offset alignment

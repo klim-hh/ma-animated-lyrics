@@ -6,7 +6,7 @@ A plugin for [Music Assistant](https://www.music-assistant.io/) that shows the l
 
 There is also a version for Spotify: [Animated Lyrics for Spicetify](spicetify/README.md).
 
-- 59 effects in four groups, 16 of them in 3D (16-bit pixel art), plus a retro desktop and the Wave Director
+- 60 effects in four groups, 16 of them in 3D (16-bit pixel art), plus Kinetic UI, a retro desktop and the Wave Director
 - Cast to Chromecast / Google Cast devices and Smart TVs via QR code or second screen link
 - Live remote control: style, color, font and timing changes on your device sync to the TV in real time
 - Wave analysis that picks fitting effects and color profiles for each section of the song

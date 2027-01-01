@@ -512,3 +512,83 @@
 .kv-cast-copy { height: 32px !important; font-size: 12px !important; padding: 0 12px !important; }
 .kv-cast-actions { margin-top: 10px; display: flex; }
 .kv-cast-window { width: 100%; }
+
+/* ---------- Kinetic UI (2.5D spring camera + procedural UI archetypes) ---------- */
+#animated-lyrics.kv-k-host .kv-glow {
+  animation: none;
+  transform: scale(1.08) translateZ(0);
+}
+
+.kv-root.kv-k-root {
+  perspective: none;
+}
+
+.kv-k-vp {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: 1350px;
+  perspective-origin: 50% 50%;
+  pointer-events: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+.kv-k-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform-origin: 0 0;
+}
+
+.kv-k-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  backface-visibility: hidden;
+  transition: opacity .16s ease;
+  color: var(--fg);
+}
+
+.kv-k-box {
+  position: relative;
+  opacity: 1;
+  transition: opacity .2s ease;
+  line-height: 1.1;
+  letter-spacing: -.01em;
+}
+
+.kv-k-next .kv-k-box {
+  opacity: .28;
+}
+
+.kv-k-past {
+  opacity: .38;
+}
+
+.kv-k-out {
+  opacity: 0;
+}
+
+.kv-k-w {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  opacity: 0;
+}
+
+.kv-k-w.on {
+  opacity: 1;
+}
+
+.kv-k-g {
+  display: inline-block;
+  transform-origin: 50% 85%;
+}
+
+.kv-k-hot {
+  color: inherit;
+}
